@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: vs
+  profiles:
+    default: local
+  config:
+    import: optional:file:.env[.properties]
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC

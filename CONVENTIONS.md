@@ -29,7 +29,7 @@
 ### 패키지
 
 ```text
-com.{조직}.{프로젝트}
+com.swyp.vs
 ├─ common/                 # response, exception, entity, config (도메인 로직 금지)
 └─ {domain}/
    ├─ {Domain}Query.java   # 다른 도메인에 공개하는 인터페이스 (필요할 때만)
@@ -312,7 +312,7 @@ com.{조직}.{프로젝트}
   - `.githooks/commit-msg`가 로컬에서 형식을 검사. PR 제목(Squash 커밋 메시지)도 같은 형식
 - 이슈 유형: 기능 개발(`feature`), 버그 수정(`bug`), 환경 설정(`chore`)
 - 병합: `feat` → `dev`는 Squash, `dev` → `main`은 merge commit
-- 승인 1명 이상. 빌드, 테스트, `spotlessCheck` 통과 필수. `main`, `dev` 직접 push 금지
+- PR 필수, 승인은 병합 필수 조건이 아님. 빌드, 테스트, `spotlessCheck` 통과 필수. `main`, `dev` 직접 push 금지
 - 1 이슈 = 1 PR = 1~2일 분량. 큰 기능은 하위 이슈로 분할. PR 본문에 `closes #12`
 - 문제 해결 기록(원인, 해결, 검증)은 해당 이슈와 PR에 남기고, 설계에 영향을 주면 ADR 작성
 
@@ -378,7 +378,6 @@ com.{조직}.{프로젝트}
 
 ## 미정
 
-- 패키지 이름 `com.{조직}.{프로젝트}`
 - 형태소 분석 라이브러리
 - 신고 직후 신고자 화면 가림: 클라이언트 / 서버
 - OpenAI Moderation API 사용 여부
