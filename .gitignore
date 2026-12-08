@@ -1,0 +1,32 @@
+# secrets
+.env
+.env.*
+!.env.example
+application-secret*
+*.pem
+*.key
+
+# Gradle, build
+.gradle/
+build/
+out/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/**/build/
+!**/src/**/out/
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+
+# OS, logs
+.DS_Store
+Thumbs.db
+*.log
+*.hprof
+
+# AI tool local settings
+CLAUDE.local.md
+.claude/settings.local.json

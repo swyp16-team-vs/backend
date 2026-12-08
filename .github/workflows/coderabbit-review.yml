@@ -1,0 +1,25 @@
+name: CodeRabbit review request
+
+on:
+  pull_request:
+    branches: [dev]
+    types: [opened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  request-review:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 리뷰 요청 댓글 작성
+        env:
+          # 이 저장소의 Pull requests 쓰기 권한만 가진 fine-grained token (만료일 설정)
+          GH_TOKEN: ${{ secrets.CODERABBIT_COMMENT_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::CODERABBIT_COMMENT_TOKEN이 없어 리뷰 요청을 건너뜁니다. (fork PR 포함)"
+            exit 0
+          fi
+          gh pr comment "$PR_URL" --body "@coderabbitai review"

@@ -1,0 +1,25 @@
+#!/bin/sh
+# 커밋 메시지 제목 검사. 활성화: git config core.hooksPath .githooks
+
+subject=$(head -n 1 "$1" | tr -d '\r')
+
+# Git이 자동으로 만드는 메시지는 통과
+case "$subject" in
+    "Merge "* | "Revert "* | "fixup! "* | "squash! "*) exit 0 ;;
+esac
+
+pattern='^(feat|fix|docs|refactor|test|style|chore|ci)(\(#[0-9]+\))?: .+$'
+
+if ! printf '%s\n' "$subject" | grep -Eq "$pattern"; then
+    echo ""
+    echo "❌ 커밋 메시지 형식이 올바르지 않습니다."
+    echo ""
+    echo "형식: type(#이슈번호): 설명"
+    echo "  feat(#12): 사연 등록 API 추가"
+    echo "  fix: 로그인 토큰 만료 처리"
+    echo "type: feat, fix, docs, refactor, test, style, chore, ci"
+    echo ""
+    exit 1
+fi
+
+exit 0
