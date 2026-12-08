@@ -345,7 +345,7 @@ com.swyp.vs
 - 로그는 stdout, 로컬은 텍스트, `dev`, `prod`는 JSON. 추적 ID는 Micrometer Tracing
 - 로그 레벨: ERROR 알림 대상(Slack), WARN 비즈니스 예외, INFO 요청 요약
 - `compose.yaml`(MySQL 8.4) + `spring-boot-docker-compose`
-- Swagger에 JWT 인증 버튼
+- Swagger UI는 `/api/swagger-ui.html`, JWT 인증 버튼 포함, `prod`에서 비활성
 - Actuator는 `/actuator/health`만 외부 노출, liveness, readiness는 내부용
 
 ## 10. 코드

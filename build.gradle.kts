@@ -19,7 +19,20 @@ repositories {
 	mavenCentral()
 }
 
+dependencyManagement {
+	imports {
+		mavenBom("org.springframework.modulith:spring-modulith-bom:2.1.1")
+	}
+}
+
 dependencies {
+	implementation("org.springframework.boot:spring-boot-starter-actuator")
+	implementation("org.springframework.boot:spring-boot-micrometer-tracing-brave")
+	implementation("io.micrometer:micrometer-tracing-bridge-brave")
+	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
+	implementation("org.springframework.modulith:spring-modulith-api")
+	testImplementation("org.springframework.modulith:spring-modulith-starter-test")
+	testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
