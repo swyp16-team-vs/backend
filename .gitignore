@@ -31,3 +31,39 @@ Thumbs.db
 CLAUDE.local.md
 .claude/settings.local.json
 .claude/docs/
+
+## [infra] OpenTofu
+infra/**/.terraform/
+infra/**/*.tfstate*
+infra/**/.terraform.tfstate.lock.info
+infra/**/*.tfplan*
+infra/**/plan.out
+infra/**/*.tfvars*
+!infra/**/*.example.tfvars*
+!infra/**/*.template.tfvars*
+infra/**/override.tf*
+infra/**/*_override.tf*
+infra/**/*terraform*rc
+infra/**/tofu.rc
+infra/**/*tofurc
+
+## [infra] AWS Credentials
+infra/**/.aws/
+infra/**/credentials.csv
+infra/**/accessKeys.csv
+
+## [infra] Secrets and Kubernetes Credentials
+infra/**/secrets/
+infra/**/*.secret.y*
+infra/**/id_rsa
+infra/**/id_ed25519
+infra/**/.kube/
+infra/**/kubeconfig*
+infra/**/*.kubeconfig
+
+## [infra] Temporary and IDE Files
+infra/**/.history/
+infra/**/Desktop.ini
+infra/**/*.tmp
+infra/**/*.bak
+infra/**/*.swp
