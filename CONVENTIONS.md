@@ -304,15 +304,18 @@ com.swyp.vs
 
 ## 8. 협업
 
-- 브랜치: `main`(배포), `dev`(통합), `feat/*`, `hotfix/*`
-  - 이름은 `feat/12-login`
+- 브랜치: `main`(배포), `dev`(통합 확인), `feat/*`, `hotfix/*`
+  - `feat/*`는 `main`에서 분기, 이름은 `feat/12-login`
   - `hotfix/*`는 `main`에서 분기해 `main` 병합 후 `dev`에도 반영
 - 커밋: `type(#이슈번호): 설명` (`feat(#12): 카카오 로그인 추가`)
   - type: `feat`, `fix`, `docs`, `refactor`, `test`, `style`, `chore`, `ci`
   - `.githooks/commit-msg`가 로컬에서 형식을 검사. PR 제목(Squash 커밋 메시지)도 같은 형식
 - 이슈 유형: 기능 개발(`feature`), 버그 수정(`bug`), 환경 설정(`chore`)
-- 병합: `feat` → `dev`는 Squash, `dev` → `main`은 merge commit
-- PR 필수, 승인은 병합 필수 조건이 아님. 빌드, 테스트, `spotlessCheck` 통과 필수. `main`, `dev` 직접 push 금지
+- 병합 흐름:
+  - `feat` → `dev`: 직접 push 또는 merge (통합 확인용, PR 불필요)
+  - `feat` → `main`: **PR 필수, 리뷰 승인 필수**. Squash merge
+  - `main` → `dev`: main 머지 후 dev에 반영 (싱크)
+- 빌드, 테스트, `spotlessCheck` 통과 필수. `main` 직접 push 금지
 - 1 이슈 = 1 PR = 1~2일 분량. 큰 기능은 하위 이슈로 분할. PR 본문에 `closes #12`
 - 문제 해결 기록(원인, 해결, 검증)은 해당 이슈와 PR에 남기고, 설계에 영향을 주면 ADR 작성
 
@@ -331,7 +334,7 @@ com.swyp.vs
 ### CodeRabbit
 
 - 보조 리뷰이며 필수 체크가 아님
-- `dev` 대상 PR이 열리면(Draft는 Ready 전환 시) 워크플로가 리뷰 요청 댓글 작성
+- `main` 대상 PR이 열리면(Draft는 Ready 전환 시) 워크플로가 리뷰 요청 댓글 작성
 - 재검토는 `@coderabbitai review`
 - 지적은 검증 후 반영, 반영하지 않으면 PR에 사유 기록
 
