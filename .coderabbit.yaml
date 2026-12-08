@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  auto_review:
+    # 리뷰 요청은 .github/workflows/coderabbit-review.yml의 댓글로만 실행
+    enabled: false
+  path_instructions:
+    - path: "**/*.java"
+      instructions: |
+        도메인 경계와 계층 의존성 위반, 인가 누락(소유자, 공개 상태 검증), 사연 id 노출,
+        동시 요청에서 깨지는 규칙, N+1, 본문과 토큰의 로깅을 우선 확인한다.
+        포맷은 Spotless가 검사하므로 지적하지 않는다.
+    - path: "**/db/migration/**"
+      instructions: |
+        Rolling Update 중 구버전과 함께 동작할 수 있는 하위 호환 변경인지,
+        이미 병합된 마이그레이션을 수정하지 않았는지 확인한다.
+    - path: "**/*Test.java"
+      instructions: |
+        검증이 약해지거나 삭제되지 않았는지, 동시성 대상에 동시성 테스트가 있는지 확인한다.
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+      - "CONVENTIONS.md"
