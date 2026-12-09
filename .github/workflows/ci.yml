@@ -3,13 +3,16 @@ name: CI
 on:
   pull_request:
     branches: [dev, main]
+  # dev는 직접 push하므로 사전 차단 없이 push 후 검증
+  push:
+    branches: [dev]
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
