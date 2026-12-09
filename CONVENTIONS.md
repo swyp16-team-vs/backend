@@ -29,7 +29,7 @@
 ### 패키지
 
 ```text
-com.{조직}.{프로젝트}
+com.swyp.vs
 ├─ common/                 # response, exception, entity, config (도메인 로직 금지)
 └─ {domain}/
    ├─ {Domain}Query.java   # 다른 도메인에 공개하는 인터페이스 (필요할 때만)
@@ -304,15 +304,18 @@ com.{조직}.{프로젝트}
 
 ## 8. 협업
 
-- 브랜치: `main`(배포), `dev`(통합), `feat/*`, `hotfix/*`
-  - 이름은 `feat/12-login`
+- 브랜치: `main`(배포), `dev`(통합 확인), `feat/*`, `hotfix/*`
+  - `feat/*`는 `main`에서 분기, 이름은 `feat/12-login`
   - `hotfix/*`는 `main`에서 분기해 `main` 병합 후 `dev`에도 반영
 - 커밋: `type(#이슈번호): 설명` (`feat(#12): 카카오 로그인 추가`)
   - type: `feat`, `fix`, `docs`, `refactor`, `test`, `style`, `chore`, `ci`
   - `.githooks/commit-msg`가 로컬에서 형식을 검사. PR 제목(Squash 커밋 메시지)도 같은 형식
 - 이슈 유형: 기능 개발(`feature`), 버그 수정(`bug`), 환경 설정(`chore`)
-- 병합: `feat` → `dev`는 Squash, `dev` → `main`은 merge commit
-- 승인 1명 이상. 빌드, 테스트, `spotlessCheck` 통과 필수. `main`, `dev` 직접 push 금지
+- 병합 흐름:
+  - `feat` → `dev`: 직접 push 또는 merge (통합 확인용, PR 불필요)
+  - `feat` → `main`: **PR 필수, 리뷰 승인 필수**. Squash merge
+  - `main` → `dev`: main 머지 후 dev에 반영 (싱크)
+- 빌드, 테스트, `spotlessCheck` 통과 필수. `main` 직접 push 금지
 - 1 이슈 = 1 PR = 1~2일 분량. 큰 기능은 하위 이슈로 분할. PR 본문에 `closes #12`
 - 문제 해결 기록(원인, 해결, 검증)은 해당 이슈와 PR에 남기고, 설계에 영향을 주면 ADR 작성
 
@@ -331,7 +334,7 @@ com.{조직}.{프로젝트}
 ### CodeRabbit
 
 - 보조 리뷰이며 필수 체크가 아님
-- `dev` 대상 PR이 열리면(Draft는 Ready 전환 시) 워크플로가 리뷰 요청 댓글 작성
+- `main` 대상 PR이 열리면(Draft는 Ready 전환 시) 워크플로가 리뷰 요청 댓글 작성
 - 재검토는 `@coderabbitai review`
 - 지적은 검증 후 반영, 반영하지 않으면 PR에 사유 기록
 
@@ -345,7 +348,7 @@ com.{조직}.{프로젝트}
 - 로그는 stdout, 로컬은 텍스트, `dev`, `prod`는 JSON. 추적 ID는 Micrometer Tracing
 - 로그 레벨: ERROR 알림 대상(Slack), WARN 비즈니스 예외, INFO 요청 요약
 - `compose.yaml`(MySQL 8.4) + `spring-boot-docker-compose`
-- Swagger에 JWT 인증 버튼
+- Swagger UI는 `/api/swagger-ui.html`, JWT 인증 버튼 포함, `prod`에서 비활성
 - Actuator는 `/actuator/health`만 외부 노출, liveness, readiness는 내부용
 
 ## 10. 코드
@@ -378,7 +381,6 @@ com.{조직}.{프로젝트}
 
 ## 미정
 
-- 패키지 이름 `com.{조직}.{프로젝트}`
 - 형태소 분석 라이브러리
 - 신고 직후 신고자 화면 가림: 클라이언트 / 서버
 - OpenAI Moderation API 사용 여부

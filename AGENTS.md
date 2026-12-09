@@ -62,6 +62,7 @@ Java 25, Spring Boot 4.1.3, Gradle(Kotlin DSL), MySQL 8.4, JPA, Flyway.
 
 ## 협업
 
-- 브랜치 `feat/12-login`, 커밋 `feat(#12): 설명`
-- `main`, `dev`에 직접 push하지 않음
+- `feat/*`는 `main`에서 분기. 브랜치명 `feat/12-login`, 커밋 `feat(#12): 설명`
+- `feat` → `dev`는 직접 push (통합 확인용). `feat` → `main`은 PR 필수 (리뷰 승인 필수)
+- `main` 직접 push 금지
 - 이 저장소는 공개 저장소

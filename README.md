@@ -23,7 +23,7 @@ Java 25 · Spring Boot 4.1.3 · Gradle (Kotlin DSL) · MySQL 8.4 · Spring Data 
 
 Windows PowerShell에서는 `.\gradlew.bat bootRun`.
 
-- Swagger UI: http://localhost:8080/swagger-ui/index.html
+- Swagger UI: http://localhost:8080/api/swagger-ui.html
 
 ## 커밋 검사 설정
 
