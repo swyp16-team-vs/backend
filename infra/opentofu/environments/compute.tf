@@ -44,6 +44,9 @@ resource "aws_instance" "nat" {
   iam_instance_profile        = aws_iam_instance_profile.nat.name
   associate_public_ip_address = false
   source_dest_check           = false
+  # User Data 변경 시 인스턴스 재생성
+  user_data_replace_on_change = true
+  
   # EIP 할당 이후 Public ip 활성화 되어 있어 충돌 발생 방지
   lifecycle {
     ignore_changes = [
