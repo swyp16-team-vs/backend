@@ -1,9 +1,25 @@
-# 자동 리뷰(.coderabbit.yaml auto_review) 검증 중이라 비활성화. 자동 리뷰가 동작하지 않으면 주석을 해제해 복구한다.
+# 자동 리뷰(.coderabbit.yaml auto_review) 검증 중이라 비활성화한 워크플로.
+# 모든 선언을 주석 처리하면 빈 워크플로로 push마다 실패하므로, 실행되지 않는 유효한 정의를 남긴다.
+# 자동 리뷰가 동작하지 않으면 아래 비활성 정의를 지우고 주석을 해제해 복구한다.
+name: CodeRabbit review request (비활성)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  disabled:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "비활성화된 워크플로"
+
+# 복구용 원본 (대상 브랜치는 main)
+#
 # name: CodeRabbit review request
 #
 # on:
 #   pull_request:
-#     branches: [dev]
+#     branches: [main]
 #     types: [opened, ready_for_review]
 #
 # permissions: {}
