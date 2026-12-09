@@ -1,0 +1,133 @@
+variable "project_name" {
+  type        = string
+  description = "AWS 리소스 Name 및 공통 태그에 사용하는 프로젝트 식별자"
+  default     = "swypvs"
+
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{1,30}$", var.project_name))
+    error_message = "project_name은 소문자, 숫자, 하이픈으로 구성해야 합니다."
+  }
+}
+
+variable "aws_region" {
+  type        = string
+  description = "AWS 리전"
+  default     = "ap-northeast-2"
+}
+
+variable "availability_zone" {
+  type        = string
+  description = "두 Subnet과 EC2가 함께 사용할 ap-northeast-2 가용 영역"
+
+  validation {
+    condition     = can(regex("^ap-northeast-2[a-z]$", var.availability_zone))
+    error_message = "availability_zone은 ap-northeast-2의 가용 영역이어야 합니다."
+  }
+}
+
+variable "ubuntu_ami_id" {
+  type        = string
+  description = "검증된 Canonical Ubuntu Server 24.04 LTS amd64 AMI ID"
+
+  validation {
+    condition     = can(regex("^ami-[0-9a-f]{8,17}$", var.ubuntu_ami_id))
+    error_message = "ubuntu_ami_id에 확인된 AMI ID를 지정해야 합니다."
+  }
+}
+
+# DEV/PROD에서 공통으로 사용할 VPC의 IPv4 주소 범위입니다.
+# NAT/Nginx EC2가 배치되는 DEV Public Subnet의 IPv4 주소 범위입니다.
+variable "public_subnet_cidr" {
+  type        = string
+  description = "NAT/Nginx EC2를 배치할 Public Subnet CIDR"
+
+  validation {
+    condition     = can(cidrnetmask(var.public_subnet_cidr)) && try(tonumber(split("/", var.public_subnet_cidr)[1]) >= 16 && tonumber(split("/", var.public_subnet_cidr)[1]) <= 28, false)
+    error_message = "public_subnet_cidr은 올바른 IPv4 CIDR이어야 합니다."
+  }
+}
+
+# k3s EC2가 배치되는 DEV Private Subnet의 IPv4 주소 범위입니다.
+variable "private_subnet_cidr" {
+  type        = string
+  description = "k3s EC2를 배치할 Private Subnet CIDR"
+
+  validation {
+    condition     = can(cidrnetmask(var.private_subnet_cidr)) && try(tonumber(split("/", var.private_subnet_cidr)[1]) >= 16 && tonumber(split("/", var.private_subnet_cidr)[1]) <= 28, false)
+    error_message = "private_subnet_cidr은 올바른 IPv4 CIDR이어야 합니다."
+  }
+}
+
+variable "nat_instance_type" {
+  type        = string
+  description = "Public Subnet NAT/Nginx EC2 인스턴스 타입"
+  default     = "t3.small"
+}
+
+variable "k3s_instance_type" {
+  type        = string
+  description = "Private Subnet k3s EC2 인스턴스 타입"
+  default     = "t3.medium"
+}
+
+variable "nginx_ingress_cidrs" {
+  type        = set(string)
+  description = "NAT/Nginx EC2의 HTTP/HTTPS 인바운드를 허용할 검토된 IPv4 CIDR 목록"
+  default     = []
+
+  validation {
+    condition     = alltrue([for cidr in var.nginx_ingress_cidrs : can(cidrhost(cidr, 0))])
+    error_message = "nginx_ingress_cidrs의 모든 값은 올바른 IPv4 CIDR이어야 합니다."
+  }
+}
+
+variable "k3s_nodeport_tcp_ports" {
+  type        = set(number)
+  description = "NAT/Nginx EC2에서만 접근을 허용할 k3s TCP NodePort 목록"
+  default     = []
+
+  validation {
+    condition     = alltrue([for port in var.k3s_nodeport_tcp_ports : port >= 30000 && port <= 32767])
+    error_message = "TCP NodePort는 30000~32767 범위여야 합니다."
+  }
+}
+
+variable "k3s_nodeport_udp_ports" {
+  type        = set(number)
+  description = "NAT/Nginx EC2에서만 접근을 허용할 k3s UDP NodePort 목록"
+  default     = []
+
+  validation {
+    condition     = alltrue([for port in var.k3s_nodeport_udp_ports : port >= 30000 && port <= 32767])
+    error_message = "UDP NodePort는 30000~32767 범위여야 합니다."
+  }
+}
+
+locals {
+  environment = "dev"
+  name_prefix = "${var.project_name}-${local.environment}"
+
+  canonical_ami_owner_id = "099720109477"
+
+  default_tags = {
+    Project     = var.project_name
+    Environment = local.environment
+    ManagedBy   = "OpenTofu"
+  }
+
+  ecr_repository_name = "${local.name_prefix}-app"
+
+  ssm_agent_user_data = <<-EOT
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if command -v snap >/dev/null 2>&1 && snap list amazon-ssm-agent >/dev/null 2>&1; then
+      snap start amazon-ssm-agent
+    elif systemctl cat amazon-ssm-agent.service >/dev/null 2>&1; then
+      systemctl enable --now amazon-ssm-agent.service
+    else
+      echo "SSM Agent is not installed in the selected Canonical AMI." >&2
+      exit 1
+    fi
+  EOT
+}
