@@ -23,7 +23,7 @@
 - 변수에 `type`, `description`을 명시하고 환경별 설정값은 변수로 관리
 - 반복되는 값은 `variables` 또는 `locals`로 관리
 - State, Plan 및 민감정보 파일은 Git에서 제외
-- 개발 Root Module은 Local State를 사용하고 `backend.tf` 및 S3 Remote State를 구성하지 않음
+- 개발 Root Module은 Local State를 사용하고 S3 Remote State를 구성하지 않음
 - dev와 main 브랜치는 환경별 설정 및 Local State를 분리
 - Local State는 저장소 밖의 안전한 위치에 별도 백업
 - `.terraform.lock.hcl` 및 민감정보가 없는 Example 변수 파일은 Git으로 추적
