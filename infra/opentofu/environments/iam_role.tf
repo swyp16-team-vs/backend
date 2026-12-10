@@ -24,11 +24,13 @@ data "aws_iam_policy_document" "github_actions_assume_role" {
     }
 
     condition {
-      test     = "StringLike"
+      test = "StringEquals"
+      #test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
 
       values = [
-        "repo:${each.value}:ref:refs/heads/${var.github_branch}"
+        "repo:${split("/", each.value)[0]}@${var.github_owner_id}/${split("/", each.value)[1]}@${var.github_repository_ids[each.key]}:ref:refs/heads/${var.github_branch}"
+        #"repo:${each.value}:ref:refs/heads/${var.github_branch}"
       ]
     }
   }
