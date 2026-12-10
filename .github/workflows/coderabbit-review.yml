@@ -1,25 +1,42 @@
-name: CodeRabbit review request
+# 자동 리뷰(.coderabbit.yaml auto_review) 검증 중이라 비활성화한 워크플로.
+# 모든 선언을 주석 처리하면 빈 워크플로로 push마다 실패하므로, 실행되지 않는 유효한 정의를 남긴다.
+# 자동 리뷰가 동작하지 않으면 아래 비활성 정의를 지우고 주석을 해제해 복구한다.
+name: CodeRabbit review request (비활성)
 
 on:
-  pull_request:
-    branches: [dev]
-    types: [opened, ready_for_review]
-
-permissions: {}
+  workflow_dispatch:
 
 jobs:
-  request-review:
-    if: ${{ !github.event.pull_request.draft }}
+  disabled:
+    if: false
     runs-on: ubuntu-latest
     steps:
-      - name: 리뷰 요청 댓글 작성
-        env:
-          # 이 저장소의 Pull requests 쓰기 권한만 가진 fine-grained token (만료일 설정)
-          GH_TOKEN: ${{ secrets.CODERABBIT_COMMENT_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::CODERABBIT_COMMENT_TOKEN이 없어 리뷰 요청을 건너뜁니다. (fork PR 포함)"
-            exit 0
-          fi
-          gh pr comment "$PR_URL" --body "@coderabbitai review"
+      - run: echo "비활성화된 워크플로"
+
+# 복구용 원본 (대상 브랜치는 main)
+#
+# name: CodeRabbit review request
+#
+# on:
+#   pull_request:
+#     branches: [main]
+#     types: [opened, ready_for_review]
+#
+# permissions: {}
+#
+# jobs:
+#   request-review:
+#     if: ${{ !github.event.pull_request.draft }}
+#     runs-on: ubuntu-latest
+#     steps:
+#       - name: 리뷰 요청 댓글 작성
+#         env:
+#           # 이 저장소의 Pull requests 쓰기 권한만 가진 fine-grained token (만료일 설정)
+#           GH_TOKEN: ${{ secrets.CODERABBIT_COMMENT_TOKEN }}
+#           PR_URL: ${{ github.event.pull_request.html_url }}
+#         run: |
+#           if [ -z "$GH_TOKEN" ]; then
+#             echo "::warning::CODERABBIT_COMMENT_TOKEN이 없어 리뷰 요청을 건너뜁니다. (fork PR 포함)"
+#             exit 0
+#           fi
+#           gh pr comment "$PR_URL" --body "@coderabbitai review"
