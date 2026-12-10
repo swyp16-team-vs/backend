@@ -173,3 +173,15 @@ variable "github_branch" {
   description = "GitHub Actions OIDC 인증을 허용할 브랜치"
   type        = string
 }
+
+# GitHub Organization 고유 ID
+variable "github_owner_id" {
+  description = "GitHub Organization ID"
+  type        = string
+}
+
+# GitHub Repository별 고유 ID
+variable "github_repository_ids" {
+  description = "GitHub Repository IDs for OIDC"
+  type        = map(string)
+}
