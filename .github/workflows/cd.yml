@@ -1,0 +1,247 @@
+name: CD
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: backend-dev-cd
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  AWS_ROLE_ARN: ${{ vars.DEV_AWS_ROLE_ARN }}
+  ECR_REPOSITORY: ${{ vars.DEV_ECR_REPOSITORY }}
+  EC2_INSTANCE_ID: ${{ vars.DEV_EC2_INSTANCE_ID }}
+  K8S_NAMESPACE: ${{ vars.DEV_K8S_NAMESPACE }}
+
+jobs:
+  deploy-dev:
+    name: DEV Backend Build and Deploy
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      # ========================================
+      # 1. 소스코드 Checkout
+      # ========================================
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # ========================================
+      # 2. AWS OIDC 인증
+      # ========================================
+      - name: AWS OIDC 인증
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: AWS 인증 확인
+        run: aws sts get-caller-identity
+
+      # ========================================
+      # 3. ECR 로그인
+      # ========================================
+      - name: ECR 로그인
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # ========================================
+      # 4. 이미지 태그 생성
+      # ========================================
+      - name: 이미지 태그 생성
+        id: image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          TAG="dev-$(TZ=Asia/Seoul date +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+
+          IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${TAG}"
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "uri=${IMAGE_URI}" >> "$GITHUB_OUTPUT"
+
+          echo "Image URI: ${IMAGE_URI}"
+
+      # ========================================
+      # 5. Docker 이미지 Build
+      # ========================================
+      - name: Docker 이미지 Build
+        env:
+          IMAGE_URI: ${{ steps.image.outputs.uri }}
+        run: |
+          docker build \
+            --platform linux/amd64 \
+            -t "$IMAGE_URI" .
+
+      # ========================================
+      # 6. ECR 이미지 Push
+      # ========================================
+      - name: ECR 이미지 Push
+        env:
+          IMAGE_URI: ${{ steps.image.outputs.uri }}
+        run: docker push "$IMAGE_URI"
+
+      # ========================================
+      # 7. SSM 기반 Backend 독립 배포
+      # ========================================
+      - name: k3s Backend 배포
+        id: deploy
+        env:
+          IMAGE_URI: ${{ steps.image.outputs.uri }}
+        run: |
+          # 배포 대상 검증
+          [[ "$IMAGE_URI" =~ ^[0-9]{12}\.dkr\.ecr\.ap-northeast-2\.amazonaws\.com/swypvs-dev-backend:dev-[a-zA-Z0-9-]+$ ]]
+          [[ "$K8S_NAMESPACE" == "swypvs-dev" ]]
+
+          SCRIPT=$(cat <<'REMOTE'
+          set -Eeuo pipefail
+
+          IMAGE_URI="$1"
+          NAMESPACE="$2"
+
+          MANIFEST_DIR="/root/k3s-scripts/manifests/backend"
+
+          # k3s 상태 확인
+          systemctl is-active --quiet k3s
+
+          # 기존 Namespace 및 Secret 확인
+          k3s kubectl get namespace "$NAMESPACE"
+
+          k3s kubectl get secret backend-secret \
+            -n "$NAMESPACE"
+
+          # 기존 Manifest 존재 여부 확인
+          test -f "$MANIFEST_DIR/configmap.yaml"
+          test -f "$MANIFEST_DIR/service.yaml"
+          test -f "$MANIFEST_DIR/deployment.yaml"
+
+          # 이미지 Placeholder 확인
+          grep -Fq '__BACKEND_IMAGE__' \
+            "$MANIFEST_DIR/deployment.yaml"
+
+          # 임시 Manifest 생성
+          TEMP_DIR=$(mktemp -d)
+          trap 'rm -rf "$TEMP_DIR"' EXIT
+
+          sed "s|__BACKEND_IMAGE__|${IMAGE_URI}|g" \
+            "$MANIFEST_DIR/deployment.yaml" \
+            > "$TEMP_DIR/deployment.yaml"
+
+          # Backend 리소스만 적용
+          k3s kubectl apply \
+            -n "$NAMESPACE" \
+            -f "$MANIFEST_DIR/configmap.yaml" \
+            -f "$MANIFEST_DIR/service.yaml" \
+            -f "$TEMP_DIR/deployment.yaml"
+
+          # Rollout 검증
+          k3s kubectl rollout status deployment/backend \
+            -n "$NAMESPACE" \
+            --timeout=600s
+
+          # 배포 상태 확인
+          k3s kubectl get deployment backend \
+            -n "$NAMESPACE" -o wide
+
+          k3s kubectl get pods \
+            -n "$NAMESPACE" -o wide
+
+          REMOTE
+          )
+
+          COMMAND=$(printf "bash -s -- '%s' '%s' <<'REMOTE_SCRIPT'\n%s\nREMOTE_SCRIPT\n" \
+            "$IMAGE_URI" "$K8S_NAMESPACE" "$SCRIPT")
+
+          PARAMETERS=$(jq -n \
+            --arg command "$COMMAND" \
+            '{commands:[$command],executionTimeout:["900"]}')
+
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "$EC2_INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --timeout-seconds 120 \
+            --parameters "$PARAMETERS" \
+            --query "Command.CommandId" \
+            --output text)
+
+          echo "command_id=${COMMAND_ID}" >> "$GITHUB_OUTPUT"
+          echo "SSM Command ID: ${COMMAND_ID}"
+
+      # ========================================
+      # 8. SSM 배포 결과 검증
+      # ========================================
+      - name: 배포 결과 검증
+        env:
+          COMMAND_ID: ${{ steps.deploy.outputs.command_id }}
+        run: |
+          for i in $(seq 1 210); do
+            echo "SSM 배포 상태 확인 중 ($i/210)"
+            if ! RESULT=$(aws ssm get-command-invocation \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$EC2_INSTANCE_ID" \
+              --output json 2>&1); then
+
+              if [[ "$RESULT" == *InvocationDoesNotExist* ]]; then
+                sleep 5
+                continue
+              fi
+
+              echo "$RESULT"
+              exit 1
+            fi
+
+            STATUS=$(jq -r '.Status' <<< "$RESULT")
+
+            echo "SSM Status: $STATUS"
+
+            case "$STATUS" in
+              Success)
+                jq -r '.StandardOutputContent' <<< "$RESULT"
+                exit 0
+                ;;
+
+              Failed|Cancelled|TimedOut)
+                jq -r '.StandardOutputContent' <<< "$RESULT"
+                jq -r '.StandardErrorContent' <<< "$RESULT"
+                exit 1
+                ;;
+
+              Pending|InProgress|Delayed|Cancelling)
+                sleep 5
+                ;;
+
+              *)
+                echo "Unexpected SSM Status: $STATUS"
+                exit 1
+                ;;
+            esac
+          done
+
+          echo "Deployment verification timed out"
+          exit 1
+
+      # ========================================
+      # 9. 배포 결과 출력
+      # ========================================
+      - name: 배포 결과 출력
+        env:
+          IMAGE_URI: ${{ steps.image.outputs.uri }}
+        run: |
+          {
+            echo "### DEV Backend Deployment"
+            echo "- Image: $IMAGE_URI"
+            echo "- Namespace: $K8S_NAMESPACE"
+            echo "- Result: Success"
+          } >> "$GITHUB_STEP_SUMMARY"
