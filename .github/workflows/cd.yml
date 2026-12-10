@@ -1,3 +1,4 @@
+
 name: CD
 
 on:
@@ -27,7 +28,7 @@ jobs:
     name: DEV Backend Build and Deploy
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
 
     steps:
       # ========================================
@@ -69,8 +70,10 @@ jobs:
 
           IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${TAG}"
 
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "uri=${IMAGE_URI}" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=${TAG}"
+            echo "uri=${IMAGE_URI}"
+          } >> "$GITHUB_OUTPUT"
 
           echo "Image URI: ${IMAGE_URI}"
 
@@ -94,7 +97,7 @@ jobs:
         run: docker push "$IMAGE_URI"
 
       # ========================================
-      # 7. SSM 기반 Backend 독립 배포
+      # 7. SSM 기반 Backend 독립 배포 및 Rollback
       # ========================================
       - name: k3s Backend 배포
         id: deploy
@@ -139,17 +142,65 @@ jobs:
             "$MANIFEST_DIR/deployment.yaml" \
             > "$TEMP_DIR/deployment.yaml"
 
-          # Backend 리소스만 적용
+          # Backend Health Check 공통 함수
+          health_check() {
+            local status
+
+            status=$(curl -fsS --noproxy '*' \
+              --connect-timeout 5 --max-time 10 \
+              -o /dev/null -w '%{http_code}' \
+              http://127.0.0.1:30081/actuator/health) || return 1
+
+            [[ "$status" == "200" ]]
+          }
+
+          # 배포 전 기존 Deployment 정상 상태 확인
+          k3s kubectl rollout status deployment/backend \
+            -n "$NAMESPACE" --timeout=60s
+
+          health_check
+
+          # Rollback을 위한 기존 Deployment Revision 저장
+          PREVIOUS_REVISION=$(k3s kubectl get deployment backend \
+            -n "$NAMESPACE" \
+            -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
+
+          test -n "$PREVIOUS_REVISION"
+          echo "기존 Deployment Revision: $PREVIOUS_REVISION"
+
+          # Backend 리소스 적용
           k3s kubectl apply \
             -n "$NAMESPACE" \
             -f "$MANIFEST_DIR/configmap.yaml" \
             -f "$MANIFEST_DIR/service.yaml" \
             -f "$TEMP_DIR/deployment.yaml"
 
-          # Rollout 검증
-          k3s kubectl rollout status deployment/backend \
-            -n "$NAMESPACE" \
-            --timeout=600s
+          # Rolling Update 및 Health Check 실패 시 자동 Rollback
+          if ! k3s kubectl rollout status deployment/backend \
+              -n "$NAMESPACE" --timeout=600s \
+            || ! health_check; then
+
+            echo "배포 실패: 이전 버전으로 롤백을 시작합니다."
+
+            # 이전 Deployment Revision으로 복구 및 상태 검증
+            if k3s kubectl rollout undo deployment/backend \
+                -n "$NAMESPACE" \
+                --to-revision="$PREVIOUS_REVISION" \
+              && k3s kubectl rollout status deployment/backend \
+                -n "$NAMESPACE" --timeout=600s \
+              && health_check; then
+
+              echo "롤백 성공: 이전 버전 복구 및 Health Check 완료"
+
+            else
+              echo "롤백 실패: 수동 복구가 필요합니다."
+            fi
+
+            # 신규 버전 배포 실패 처리
+            exit 1
+          fi
+
+          echo "배포 성공: Rolling Update 및 Health Check 완료"
 
           # 배포 상태 확인
           k3s kubectl get deployment backend \
@@ -166,7 +217,7 @@ jobs:
 
           PARAMETERS=$(jq -n \
             --arg command "$COMMAND" \
-            '{commands:[$command],executionTimeout:["900"]}')
+            '{commands:[$command],executionTimeout:["1200"]}')
 
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$EC2_INSTANCE_ID" \
@@ -186,8 +237,9 @@ jobs:
         env:
           COMMAND_ID: ${{ steps.deploy.outputs.command_id }}
         run: |
-          for i in $(seq 1 210); do
-            echo "SSM 배포 상태 확인 중 ($i/210)"
+          for i in $(seq 1 300); do
+            echo "SSM 배포 상태 확인 중 ($i/300)"
+
             if ! RESULT=$(aws ssm get-command-invocation \
               --command-id "$COMMAND_ID" \
               --instance-id "$EC2_INSTANCE_ID" \
@@ -229,7 +281,7 @@ jobs:
             esac
           done
 
-          echo "Deployment verification timed out"
+          echo "SSM 배포 결과 확인 시간 초과"
           exit 1
 
       # ========================================
