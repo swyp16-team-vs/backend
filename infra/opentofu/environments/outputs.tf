@@ -28,12 +28,33 @@ output "nat_elastic_ip" {
   value       = aws_eip.nat.public_ip
 }
 
-output "ecr_repository_url" {
-  description = "개발 컨테이너 이미지를 Push할 ECR Repository URL"
-  value       = aws_ecr_repository.application.repository_url
+output "ecr_repository_urls" {
+  description = "Frontend 및 Backend 개발 이미지를 Push할 ECR Repository URL"
+  value       = { for name, repository in aws_ecr_repository.application : name => repository.repository_url }
 }
 
 output "local_workspace" {
   description = "이 Local State가 속한 OpenTofu Workspace"
   value       = terraform.workspace
+}
+/*
+output "mysql_ssm_parameter_names" {
+  description = "MySQL 인증정보 Parameter Store 경로"
+  value       = { for key, parameter in aws_ssm_parameter.mysql_credentials : key => parameter.name }
+}
+
+output "mysql_ssm_parameter_arns" {
+  description = "MySQL 인증정보 Parameter Store ARN"
+  value       = { for key, parameter in aws_ssm_parameter.mysql_credentials : key => parameter.arn }
+}
+*/
+
+# github_actions_ci/cd_role
+output "github_actions_cicd_role_arns" {
+  description = "GitHub Actions CI/CD IAM Role ARN"
+
+  value = {
+    for key, role in aws_iam_role.github_actions_cicd :
+    key => role.arn
+  }
 }

@@ -1,5 +1,7 @@
 resource "aws_ecr_repository" "application" {
-  name                 = local.ecr_repository_name
+  for_each = local.ecr_repository_names
+
+  name                 = each.value
   image_tag_mutability = "IMMUTABLE"
 
   image_scanning_configuration {
@@ -7,12 +9,14 @@ resource "aws_ecr_repository" "application" {
   }
 
   tags = {
-    Name = local.ecr_repository_name
+    Name = each.value
   }
 }
 
 resource "aws_ecr_lifecycle_policy" "application" {
-  repository = aws_ecr_repository.application.name
+  for_each = aws_ecr_repository.application
+
+  repository = each.value.name
 
   policy = jsonencode({
     rules = [{

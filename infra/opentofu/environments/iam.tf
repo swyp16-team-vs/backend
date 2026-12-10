@@ -72,7 +72,7 @@ data "aws_iam_policy_document" "k3s_ecr_pull" {
       "ecr:BatchGetImage",
       "ecr:GetDownloadUrlForLayer",
     ]
-    resources = [aws_ecr_repository.application.arn]
+    resources = [for repository in values(aws_ecr_repository.application) : repository.arn]
   }
 }
 

@@ -38,7 +38,7 @@ resource "aws_route_table" "public" {
 
 resource "aws_route" "public_internet" {
   route_table_id         = aws_route_table.public.id
-  destination_cidr_block = "0.0.0.0/0"
+  destination_cidr_block = var.internet_cidr
   gateway_id             = data.terraform_remote_state.common.outputs.internet_gateway_id
 }
 
@@ -58,7 +58,7 @@ resource "aws_route_table" "private" {
 
 resource "aws_route" "private_nat" {
   route_table_id         = aws_route_table.private.id
-  destination_cidr_block = "0.0.0.0/0"
+  destination_cidr_block = var.internet_cidr
   network_interface_id   = aws_instance.nat.primary_network_interface_id
 }
 
@@ -80,14 +80,13 @@ resource "aws_security_group" "nat" {
     protocol    = "-1"
     cidr_blocks = [var.private_subnet_cidr]
   }
-
   dynamic "ingress" {
     for_each = var.nginx_ingress_cidrs
 
     content {
-      description = "HTTP from approved client or proxy CIDRs"
-      from_port   = 80
-      to_port     = 80
+      description = "HTTP from configured CIDRs"
+      from_port   = var.nginx_http_port
+      to_port     = var.nginx_http_port
       protocol    = "tcp"
       cidr_blocks = [ingress.value]
     }
@@ -97,20 +96,19 @@ resource "aws_security_group" "nat" {
     for_each = var.nginx_ingress_cidrs
 
     content {
-      description = "HTTPS from approved client or proxy CIDRs"
-      from_port   = 443
-      to_port     = 443
+      description = "HTTPS from configured CIDRs"
+      from_port   = var.nginx_https_port
+      to_port     = var.nginx_https_port
       protocol    = "tcp"
       cidr_blocks = [ingress.value]
     }
   }
-
   egress {
     description = "Outbound internet and NAT traffic"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.internet_cidr]
   }
 
   tags = {
@@ -153,7 +151,7 @@ resource "aws_security_group" "k3s" {
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.internet_cidr]
   }
 
   tags = {
