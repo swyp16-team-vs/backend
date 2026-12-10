@@ -7,8 +7,12 @@ reviews:
   high_level_summary: true
   poem: false
   auto_review:
-    # 리뷰 요청은 .github/workflows/coderabbit-review.yml의 댓글로만 실행
-    enabled: false
+    # main 대상 PR이 열리면 자동 리뷰. push마다 재리뷰하지 않고 @coderabbitai review 댓글로 재검토
+    enabled: true
+    drafts: false
+    auto_incremental_review: false
+    base_branches:
+      - main
   path_instructions:
     - path: "**/*.java"
       instructions: |

@@ -312,7 +312,7 @@ com.swyp.vs
   - `.githooks/commit-msg`가 로컬에서 형식을 검사. PR 제목(Squash 커밋 메시지)도 같은 형식
 - 이슈 유형: 기능 개발(`feature`), 버그 수정(`bug`), 환경 설정(`chore`)
 - 병합 흐름:
-  - `feat` → `dev`: 직접 push 또는 merge (통합 확인용, PR 불필요)
+  - `feat` → `dev`: 직접 push 또는 merge (통합 확인용, PR 불필요). 사전 차단이 없으므로 push 전 로컬 `./gradlew build` 필수, CI는 push 후 실행
   - `feat` → `main`: **PR 필수, 리뷰 승인 필수**. Squash merge
   - `main` → `dev`: main 머지 후 dev에 반영 (싱크)
 - 빌드, 테스트, `spotlessCheck` 통과 필수. `main` 직접 push 금지
@@ -334,8 +334,8 @@ com.swyp.vs
 ### CodeRabbit
 
 - 보조 리뷰이며 필수 체크가 아님
-- `main` 대상 PR이 열리면(Draft는 Ready 전환 시) 워크플로가 리뷰 요청 댓글 작성
-- 재검토는 `@coderabbitai review`
+- `main` 대상 PR이 열리면 자동 리뷰 (Draft는 Ready 전환 시). 설정은 `.coderabbit.yaml`
+- push마다 재리뷰하지 않음. 수정 사항을 모아 push한 뒤 `@coderabbitai review` 댓글로 재검토
 - 지적은 검증 후 반영, 반영하지 않으면 PR에 사유 기록
 
 ## 9. 공통 기반
