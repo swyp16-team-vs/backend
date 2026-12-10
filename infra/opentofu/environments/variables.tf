@@ -70,11 +70,38 @@ variable "k3s_instance_type" {
   default     = "t3.medium"
 }
 
+variable "internet_cidr" {
+  type        = string
+  description = "인터넷 기본 경로 및 아웃바운드 규칙에 사용할 IPv4 CIDR"
+
+  validation {
+    condition     = can(cidrnetmask(var.internet_cidr))
+    error_message = "internet_cidr은 올바른 IPv4 CIDR이어야 합니다."
+  }
+}
+
+variable "nginx_http_port" {
+  type        = number
+  description = "NAT/Nginx EC2의 HTTP 인바운드 포트"
+
+  validation {
+    condition     = var.nginx_http_port >= 1 && var.nginx_http_port <= 65535
+    error_message = "nginx_http_port는 1~65535 범위여야 합니다."
+  }
+}
+
+variable "nginx_https_port" {
+  type        = number
+  description = "NAT/Nginx EC2의 HTTPS 인바운드 포트"
+
+  validation {
+    condition     = var.nginx_https_port >= 1 && var.nginx_https_port <= 65535
+    error_message = "nginx_https_port는 1~65535 범위여야 합니다."
+  }
+}
 variable "nginx_ingress_cidrs" {
   type        = set(string)
   description = "NAT/Nginx EC2의 HTTP/HTTPS 인바운드를 허용할 검토된 IPv4 CIDR 목록"
-  default     = []
-
   validation {
     condition     = alltrue([for cidr in var.nginx_ingress_cidrs : can(cidrhost(cidr, 0))])
     error_message = "nginx_ingress_cidrs의 모든 값은 올바른 IPv4 CIDR이어야 합니다."
@@ -115,7 +142,10 @@ locals {
     ManagedBy   = "OpenTofu"
   }
 
-  ecr_repository_name = "${local.name_prefix}-app"
+  ecr_repository_names = {
+    frontend = "${local.name_prefix}-frontend"
+    backend  = "${local.name_prefix}-backend"
+  }
 
   ssm_agent_user_data = <<-EOT
     #!/usr/bin/env bash
@@ -130,4 +160,16 @@ locals {
       exit 1
     fi
   EOT
+}
+
+
+## ci/cd role
+variable "github_repositories" {
+  description = "연동할 GitHub Organization/Repository 이름"
+  type        = map(string)
+}
+
+variable "github_branch" {
+  description = "GitHub Actions OIDC 인증을 허용할 브랜치"
+  type        = string
 }

@@ -27,3 +27,10 @@ locals {
     ManagedBy   = "OpenTofu"
   }
 }
+
+## oidc_provider 기존에 존재하는지 확인
+variable "use_existing_github_oidc_provider" {
+  description = "Whether to use an existing GitHub OIDC Provider"
+  type        = bool
+  default     = false
+}

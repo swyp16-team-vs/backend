@@ -25,3 +25,8 @@ output "project_name" {
   description = "프로젝트 이름"
   value       = var.project_name
 }
+
+##github_oidc_provider_arn
+output "github_oidc_provider_arn" {
+  value = local.github_oidc_provider_arn
+}
