@@ -30,3 +30,15 @@ jobs:
 
       - name: 포맷 검사, 빌드, 테스트
         run: ./gradlew spotlessCheck build
+  # CI 검증 성공 후 CD 수행 추가
+  deploy-dev:
+    name: DEV Deployment
+    needs: build
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+
+    permissions:
+      contents: read
+      id-token: write
+
+    uses: ./.github/workflows/cd.yml
