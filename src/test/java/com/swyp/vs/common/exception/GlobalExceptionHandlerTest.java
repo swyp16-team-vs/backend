@@ -51,7 +51,7 @@ class GlobalExceptionHandlerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"))
+                .andExpect(jsonPath("$.code").value("COMMON_VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors[0].field").value("title"))
                 .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
     }
@@ -60,7 +60,7 @@ class GlobalExceptionHandlerTest {
     void 파라미터_검증에_실패하면_필드별_오류를_응답한다() throws Exception {
         mockMvc.perform(get("/test/param").param("size", "0"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"))
+                .andExpect(jsonPath("$.code").value("COMMON_VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors[0].field").value("size"));
     }
 
@@ -70,7 +70,7 @@ class GlobalExceptionHandlerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"));
+                .andExpect(jsonPath("$.code").value("COMMON_VALIDATION_FAILED"));
     }
 
     @Test
