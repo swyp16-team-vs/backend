@@ -81,7 +81,7 @@ resource "aws_security_group" "nat" {
     cidr_blocks = [var.private_subnet_cidr]
   }
   dynamic "ingress" {
-    for_each = var.nginx_ingress_cidrs
+    for_each = toset(var.cloudflare_ipv4_cidrs)
 
     content {
       description = "HTTP from configured CIDRs"
@@ -93,7 +93,7 @@ resource "aws_security_group" "nat" {
   }
 
   dynamic "ingress" {
-    for_each = var.nginx_ingress_cidrs
+    for_each = toset(var.cloudflare_ipv4_cidrs)
 
     content {
       description = "HTTPS from configured CIDRs"
