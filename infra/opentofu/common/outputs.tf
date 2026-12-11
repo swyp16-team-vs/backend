@@ -26,6 +26,12 @@ output "project_name" {
   value       = var.project_name
 }
 
+# Environments의 CloudWatch Alarm이 공통 장애 알림 Topic을 사용합니다.
+output "infra_alerts_topic_arn" {
+  description = "인프라 CloudWatch Alarm 알림용 SNS Topic ARN"
+  value       = aws_sns_topic.infra_alerts.arn
+}
+
 ##github_oidc_provider_arn
 output "github_oidc_provider_arn" {
   value = local.github_oidc_provider_arn
