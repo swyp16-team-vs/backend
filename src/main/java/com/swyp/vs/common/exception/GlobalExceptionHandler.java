@@ -72,7 +72,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private ResponseEntity<Object> validationFailed(
             Exception e, List<ValidationError> errors, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         ProblemDetail problem =
-                ProblemDetail.forStatusAndDetail(status, CommonErrorCode.COMMON_INVALID_INPUT.message());
+                ProblemDetail.forStatusAndDetail(status, CommonErrorCode.COMMON_VALIDATION_FAILED.message());
         problem.setProperty(ERRORS, errors);
         return handleExceptionInternal(e, problem, headers, status, request);
     }

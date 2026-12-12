@@ -1,0 +1,510 @@
+Project teamvs {
+  database_type: 'MySQL'
+}
+
+
+
+Table member {
+  id bigint [not null, increment, pk]
+  kakao_subject varchar(191) [not null, unique] //카카오가 내려준 회원번호.
+  nickname varchar(81) [not null, unique]
+  device_id bigint [not null, unique]
+  level_id bigint [not null]
+  image_id bigint [not null]
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+  updated_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`, note: 'ON UPDATE CURRENT_TIMESTAMP(6)']
+}
+
+Table oauth_login_attempts {
+  state_hash varchar(64) [pk, not null, note: '일회용 OAuth state의 SHA-256 해시']
+  visitor_cookie_digest binary(32) [not null]
+  return_to text [not null, note: '서버가 검증한 서비스 내부 복귀 경로']
+  from_first_vote boolean [not null, default: false]
+  expires_at datetime(6) [not null, note: '카카오 콜백 만료 시각']
+  state_consumed_at datetime(6) [note: '카카오 콜백에서 state를 소비한 시각']
+
+  kakao_subject varchar(191) [note: '신규 가입 대기 중인 카카오 회원번호']
+  signup_token_digest binary(32) [unique, note: 'kakao_signup 쿠키 토큰의 SHA-256 해시']
+  signup_expires_at datetime(6) [note: '가입 대기 만료 시각']
+  signup_consumed_at datetime(6) [note: '가입을 완료하며 가입 토큰을 소비한 시각']
+
+  Note: '인증 시도당 한 행을 생성한다. 신규 회원의 가입 대기 상태를 같은 행에 저장한다.'
+}
+
+Table device {
+  id bigint [not null, increment, pk]
+  visitor_cookie_digest binary(32) [not null, unique] //visitor_id 의 해시값.
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+}
+
+Table withdrawal_guard {
+  subject_digest binary(32) [not null, pk] //카카오에서 지급한 카카오 회원번호의 해시값.(member.kakao_subject)
+  expires_at datetime(6) [not null]
+
+  indexes {
+    expires_at [name: 'idx_withdrawal_guard_expiry']
+  }
+}
+
+Table nickname_word {
+  id bigint [not null, increment, pk]
+  type varchar(16) [not null]
+  word varchar(40) [not null]
+
+  indexes {
+    (type, word) [unique]
+  }
+
+  checks {
+    `type IN ('ADJECTIVE', 'ANIMAL')`
+  }
+}
+
+Table consent {
+  // 개인정보 동의항목
+  id bigint [not null, increment, pk]
+  member_id bigint [not null]
+  kind varchar(24) [not null]
+  policy_version varchar(40) [not null]
+  accepted_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  indexes {
+    (member_id, kind, policy_version) [unique]
+  }
+
+  checks {
+    `kind IN ('MINIMUM_AGE', 'TERMS', 'PRIVACY')`
+  }
+}
+
+Table refresh_token{
+  //refresh token
+  id bigint [not null, increment, pk]
+  member_id bigint [not null]
+  device_id bigint [not null]
+  token_digest binary(32) [not null, unique] //refresh token 을 암호화한 것
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+  expires_at datetime(6) [not null]
+  rotated_at datetime(6) [null]
+  revoked_at datetime(6) [null]
+
+  indexes {
+    (member_id, device_id) [name: 'idx_refresh_token_member_device']
+  }
+}
+Table badge {
+  id bigint [not null, increment, pk]
+  name varchar(80) [not null]
+  category varchar(40) [not null]
+  hint varchar(255) [not null]
+  code varchar(64) [not null]
+  description text [not null]
+  image_id bigint [not null]
+}
+
+Table member_badge {
+  member_id bigint [not null]
+  badge_id bigint [not null]
+  earned_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+  is_toasted boolean [not null, default: false] // 뱃지 알림
+  is_seen boolean [not null, default: false]
+
+  indexes {
+    (member_id, badge_id) [pk]
+  }
+
+  checks {
+    `is_seen IN (0, 1)`
+  }
+}
+Table image_asset {
+  id bigint [not null, increment, pk]
+  object_key varchar(1024) [not null]
+  content_type varchar(127) [not null]
+  size_bytes bigint [not null]
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  checks {
+    `size_bytes > 0`
+  }
+}
+
+Table level {
+  id bigint [not null, increment, pk]
+  level_number int [not null, unique]
+  name varchar(80) [not null]
+  short_name varchar(40) [not null]
+  min_points int [not null, unique]
+  image_id bigint [not null]
+
+  checks {
+    `level_number BETWEEN 1 AND 7`
+    `min_points >= 0`
+  }
+}
+
+
+Table poll {
+  //사연
+  id bigint [not null, increment, pk]
+  author_id bigint [null]
+  author_device_id bigint [null, note: "device used to create the poll"]
+  slug varchar(96) [not null, unique ]
+  title varchar(255) [not null]
+  category varchar(40) [not null]
+  judge_type varchar(16) [not null]
+  option_a varchar(255) [not null]
+  option_b varchar(255) [not null]
+  body text [not null]
+  visibility varchar(16) [not null] //공개여부
+  revision int [not null, default: 1]
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+  expires_at datetime(6) [not null] //투표 마감 시각
+  finalized_at datetime(6) [null] //집계 완료 시각
+  deleted_at datetime(6) [null] //삭제 시각
+
+  indexes {
+    (visibility, created_at, id) [name: 'idx_poll_feed'] //전체 피드
+    (visibility, category, created_at, id) [name: 'idx_poll_category_feed'] //카테고리 피드
+    (finalized_at, expires_at) [name: 'idx_poll_finalize'] //투표 집계를 해야할 것들
+    deleted_at [name: 'idx_poll_purge'] //삭제할 것들
+    (author_id, created_at, id) [name: 'idx_poll_author'] //내 사연 목록과 진행 중, 마감 개수 집계
+  }
+
+  checks {
+    `category IN ('FRIEND', 'LOVE', 'FAMILY', 'SCHOOL', 'WORK', 'DAILY')`
+    `judge_type IN ('BINARY', 'SCALE')`
+    `visibility IN ('PUBLIC', 'PENDING', 'HIDDEN', 'DELETED')`
+    `(visibility = 'DELETED') = (deleted_at IS NOT NULL)` //삭제 상태와 삭제 시각이 서로 맞아야 한다
+    `revision >= 1`
+    `expires_at > created_at`
+    `finalized_at IS NULL OR finalized_at >= expires_at`
+  }
+}
+
+Table reason_option {
+  // 사연마다 있는 이유 옵션들
+  id bigint [not null, increment, pk]
+  public_id char(22) [not null, unique] //API에 노출하는 외부 식별자(랜덤). 내부 id는 응답에 넣지 않음
+  poll_id bigint [not null]
+  side varchar(10) [not null]
+  body text [not null]
+  is_edited boolean [not null, default: false] // 생성 후 글쓴이의 문구
+  display_order int [not null]
+
+  indexes {
+    (poll_id, id) [unique]
+    (poll_id, side, display_order) [unique]
+  }
+
+  checks {
+    `side IN ('A', 'B', 'COMMON')` //양자택일 -> ab, 정도형 -> common
+    `display_order > 0`
+  }
+}
+
+Table ai_verdict {
+  //ai 판결
+  poll_id bigint [pk, not null]
+  poll_revision int [not null]
+  status varchar(20) [not null, default: 'PENDING']
+  attempt_count tinyint [not null, default: 1] //사연당 AI 판결 호출 누적 횟수(처음 등록, 수정 후 재생성, 자동 재시도, 수동 재시도 모두 포함, 최대 5회, 수정해도 초기화하지 않음)
+  manual_retry_count tinyint [not null, default: 0] //수동 재시도 누적 횟수(최대 3회, attempt_count에 포함)
+  retry_excluded boolean [not null, default: false] //5회를 다 쓴 뒤 수정되어 AI 판결 없이 진행하는 사연 표시(이전 판결 숨김, 수동 재시도 불가)
+  manual_attempt boolean [not null, default: false] //현재 시도가 수동 재시도인지(스케줄러의 PENDING 재처리 대상에서 제외)
+  requested_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`] //현재 시도를 요청한 시각(멈춘 PENDING 판별)
+  decision_value int
+  body text
+  model varchar(64) [null] //판결을 생성한 AI 모델명 (READY일 때 필수)
+  prompt_version varchar(32) [null] //판결 생성에 쓴 프롬프트 버전 (READY일 때 필수)
+  generated_at datetime(6)
+
+  checks {
+    `poll_revision >= 1`
+    `decision_value BETWEEN 0 AND 10`
+    `attempt_count BETWEEN 1 AND 5`
+    `manual_retry_count BETWEEN 0 AND 3`
+    `manual_retry_count <= attempt_count`
+    `retry_excluded IN (0, 1)`
+    `status IN ('PENDING', 'READY', 'FAILED')`
+    `(status = 'READY' AND decision_value IS NOT NULL AND body IS NOT NULL AND model IS NOT NULL AND prompt_version IS NOT NULL AND generated_at IS NOT NULL) OR (status IN ('PENDING', 'FAILED') AND decision_value IS NULL AND body IS NULL AND model IS NULL AND prompt_version IS NULL AND generated_at IS NULL)`
+  }
+}
+
+Table ai_call { //ai_reason_call에서 이름 변경: 이유 생성과 AI 텍스트 검사 호출을 함께 기록해 하루 상한을 센다
+  //ai 호출 정보
+  id bigint [pk, not null, increment]
+  member_id bigint [not null]
+  poll_id bigint
+  type varchar(16) [not null, default: 'REASON'] //REASON(이유 생성, 하루 15회와 하루 실패 10회), TEXT_CHECK(AI 텍스트 검사, 하루 10회)
+  status varchar(20) [not null, default: 'PENDING']
+  input_hash binary(32) [null] // 제목, 판결 방식, A, B, 설명을 정규화한 SHA-256. 같은 입력의 재호출을 막는 데 사용
+  result json [null] //이유 생성 결과. 직전 전체 생성과 입력이 같으면 그대로 응답 (READY일 때만 저장)
+  requested_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  indexes {
+    (member_id, type, requested_at, status) [name: 'idx_ai_call_daily'] // 기존 (member_id, requested_at)에서 type, status 추가: 일일 성공과 실패 건수 집계
+  }
+
+  checks {
+    `status IN ('PENDING', 'READY', 'FAILED')`
+    `type IN ('REASON', 'TEXT_CHECK')`
+    `result IS NULL OR status = 'READY'`
+  }
+}
+
+Table share_link {
+  //링크
+  id bigint [pk, not null, increment]
+  poll_id bigint [not null]
+  sharer_device_id bigint [not null]
+  sharer_member_id bigint
+  token varchar(128) [not null, unique]
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  indexes {
+    (poll_id, id) [unique]
+    (poll_id, sharer_member_id) [unique]
+    (poll_id, sharer_device_id) [unique]
+  }
+}
+
+Table vote {
+  //투표
+  id bigint [pk, not null, increment]
+  member_id bigint
+  device_id bigint [not null]
+  poll_id bigint [not null]
+  share_link_id bigint //링크를 타고 투표를 한 경우
+  read_full boolean [not null, default: false] //전체를 읽었는가.(뱃지) // fullRead에서 snake_case로 이름 변경, not null 추가(API의 readFull과 매핑)
+  decision_value int [not null]
+  input_mode varchar(16) [not null] //어떤 방식으로 투표했는지(이벤트 계산할 때 필요)
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  indexes {
+    (poll_id, id) [unique]
+    (poll_id, member_id) [unique]
+    (poll_id, device_id) [unique]
+    (device_id, created_at, id) [name: 'idx_vote_device_first'] //기기의 첫투표
+  }
+
+  checks {
+    `decision_value BETWEEN 0 AND 10`
+    `input_mode IN ('SLIDER', 'BUTTON', 'SWIPE')`
+  }
+}
+
+Table vote_reason_option {
+  //투표할 때 이유 옵션
+  vote_id bigint [not null]
+  reason_option_id bigint [not null]
+  poll_id bigint [not null]
+
+  indexes {
+    (vote_id, reason_option_id) [pk]
+  }
+}
+
+Table other_opinion {
+  //투표할 때 적는 기타 의견
+  vote_id bigint [not null, pk]
+  public_id char(22) [not null, unique] //신고, 운영 조치 API에 노출하는 외부 식별자(랜덤)
+  member_id bigint [null]
+  device_id bigint [null] //비회원도 기타 의견 작성 가능함.
+  body longtext [not null]
+  visibility varchar(16) [not null, default: 'PUBLIC']
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  checks {
+    `visibility IN ('PUBLIC', 'HIDDEN', 'DELETED')`
+  }
+}
+
+Table report {
+  //신고
+  id bigint [not null, increment, pk]
+  device_id bigint [not null]
+  member_id bigint [null]
+  target_type varchar(7) [not null]
+  target_id bigint [not null] //사연 ID, or 기타의견 ID
+  reason varchar(48) [not null]
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  indexes {
+    (target_type, target_id, device_id) [unique]
+    (target_type, target_id, member_id) [unique] // 로그인 사용자는 기기를 바꿔도 같은 대상을 중복 신고할 수 없음(member_id가 NULL인 비회원 행은 중복 허용)
+  }
+
+  checks {
+    `target_type IN ('POLL', 'OPINION')`
+    `(target_type = 'POLL' AND reason IN ('RIGHTS_VIOLATION', 'PROHIBITED_TOPIC', 'HATE_SPEECH', 'PRIVACY_EXPOSURE', 'MEANINGLESS_CONTENT')) OR (target_type = 'OPINION' AND reason IN ('ABUSIVE_LANGUAGE', 'PRIVACY_EXPOSURE', 'SPAM', 'OFF_TOPIC'))`
+  }
+}
+
+Table review {
+  id bigint [not null, increment, pk]
+  target_type varchar(7) [not null]
+  target_id bigint [not null]
+  decision varchar(20) [null]
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+  decided_at datetime(6) [null]
+
+  indexes {
+    (decided_at, created_at) [name: 'idx_review_queue']
+  }
+
+  checks {
+    `target_type IN ('POLL','OPINION')`
+    `decision IN ('RESTORE', 'HIDDEN', 'DELETE')`
+    `(decision IS NULL) = (decided_at IS NULL)`
+    `decided_at IS NULL OR decided_at >= created_at`
+  }
+}
+
+Table poll_vote_score_result {
+  //투표 결과
+  score int [not null]
+  poll_id bigint [not null]
+  vote_count bigint [not null]
+
+  indexes {
+    (score, poll_id) [pk]
+  }
+
+  checks {
+    `score BETWEEN 0 AND 10`
+    `vote_count >= 0`
+  }
+}
+
+Table poll_reason_result {
+  //투표 이유 결과
+  poll_id bigint [not null]
+  reason_option_id bigint [not null]
+  reason_count bigint [not null]
+
+  indexes {
+    (poll_id, reason_option_id) [pk]
+  }
+
+  checks {
+    `reason_count >= 0`
+  }
+}
+Table server_event {
+  //서버 이벤트 -> 포인트, 뱃지, 집계에 사용됨
+  id bigint [not null, increment, pk]
+  member_id bigint [null]
+  device_id bigint [null]
+  vote_id bigint [null]
+  poll_id bigint [null]
+  event_type varchar(40) [not null]
+  idempotency_key varchar(191) [not null, unique]
+  request_hash binary(32) [null] //요청 본문의 SHA-256. 같은 멱등 키를 다른 본문으로 재사용하면 422 COMMON_IDEMPOTENCY_KEY_REUSED
+  occurred_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  indexes {
+    (vote_id, event_type) [unique]
+    (event_type, occurred_at) [name: 'idx_server_event_type_time']
+  }
+}
+
+Table point {
+  // 포인트
+  id bigint [not null, increment, pk]
+  member_id bigint [null]
+  poll_id bigint [null]
+  source_event_id bigint [not null]
+  action_type varchar(40) [not null] //왜 포인트가 쌓였는지
+  delta int [not null] //포인트 몇점인지 +10/-10 등
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  indexes {
+    (source_event_id, member_id, action_type) [unique]
+    (member_id, created_at) [name: 'idx_point_member_time'] //포인트 내역 조회 시
+  }
+}
+
+Table attendance {
+  //출석 체크
+  member_id bigint [not null]
+  kst_date date [not null] //년, 월, 일 만 저장
+  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  indexes {
+    (member_id, kst_date) [pk]
+  }
+}
+
+Table poll_pass{
+  //이 기기가 이 사연을 마지막으로 패스한 시각
+  device_id bigint [not null]
+  poll_id bigint [not null]
+  last_passed_at datetime(6) [not null, default:`CURRENT_TIMESTAMP(6)`]
+
+  indexes {
+    (device_id, poll_id) [pk]
+  }
+}
+
+//외래키
+Ref: level.image_id > image_asset.id [delete: restrict]
+
+Ref: member.level_id > level.id [delete: restrict]
+Ref: member.image_id > image_asset.id [delete: restrict]
+Ref: member.device_id > device.id [delete : restrict]
+
+Ref: consent.member_id > member.id [delete: cascade]
+Ref: badge.image_id > image_asset.id [delete: restrict]
+
+Ref: member_badge.member_id > member.id [delete: cascade]
+Ref: member_badge.badge_id > badge.id [delete: restrict]
+
+Ref: attendance.member_id > member.id [delete: cascade]
+
+Ref: reason_option.poll_id > poll.id [delete: cascade]
+
+Ref: poll.id - ai_verdict.poll_id [delete: cascade]
+Ref: poll.author_device_id > device.id [delete: set null]
+Ref: poll.author_id > member.id [delete: set null]
+
+Ref: ai_call.member_id > member.id [delete: cascade] // ai_reason_call에서 ai_call로 이름 변경
+Ref: ai_call.poll_id > poll.id [delete: set null] // ai_reason_call에서 ai_call로 이름 변경
+
+Ref: share_link.poll_id > poll.id [delete: cascade]
+Ref: share_link.sharer_device_id > device.id [delete: restrict]
+Ref: share_link.sharer_member_id > member.id [delete: set null]
+
+Ref: vote.member_id > member.id [delete: set null]
+Ref: vote.device_id > device.id [delete: restrict]
+Ref: vote.poll_id > poll.id [delete: cascade]
+Ref: vote.share_link_id > share_link.id [delete: set null]
+
+Ref: vote_reason_option.(poll_id, vote_id) > vote.(poll_id, id) [delete: cascade]
+Ref: vote_reason_option.(poll_id, reason_option_id) > reason_option.(poll_id, id) [delete: cascade]
+
+Ref: vote.id - other_opinion.vote_id [delete: cascade]
+Ref: other_opinion.member_id > member.id [delete: cascade]
+Ref: other_opinion.device_id > device.id [delete: restrict]
+
+Ref: report.device_id > device.id [delete: restrict]
+Ref: report.member_id > member.id [delete: set null]
+
+Ref: poll_vote_score_result.poll_id > poll.id [delete: cascade]
+
+Ref: poll_reason_result.(poll_id, reason_option_id) > reason_option.(poll_id, id) [delete: cascade]
+
+Ref: poll_pass.device_id > device.id [delete: cascade]
+Ref: poll_pass.poll_id > poll.id [delete: cascade]
+
+Ref: server_event.member_id > member.id [delete: set null]
+Ref: server_event.device_id > device.id [delete: set null]
+Ref: server_event.vote_id > vote.id [delete: set null]
+Ref: server_event.poll_id > poll.id [delete: set null]
+
+Ref: point.member_id > member.id [delete: set null]
+Ref: point.poll_id > poll.id [delete: set null]
+Ref: point.source_event_id > server_event.id [delete: restrict]
+
+Ref: refresh_token.member_id >member.id [delete: cascade]
+Ref: refresh_token.device_id > device.id [delete: cascade]
