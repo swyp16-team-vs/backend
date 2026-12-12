@@ -1,0 +1,321 @@
+package com.swyp.vs.auth.service;
+
+import static com.swyp.vs.auth.exception.AuthErrorCode.*;
+
+import com.swyp.vs.auth.config.AuthProperties;
+import com.swyp.vs.auth.config.KakaoAuthProperties;
+import com.swyp.vs.auth.domain.OauthLoginAttempt;
+import com.swyp.vs.auth.dto.request.KakaoSignupRequest;
+import com.swyp.vs.auth.dto.response.KakaoSignupResponse;
+import com.swyp.vs.auth.exception.AuthErrorCode;
+import com.swyp.vs.auth.repository.DeviceRepository;
+import com.swyp.vs.auth.repository.OauthLoginAttemptRepository;
+import com.swyp.vs.auth.service.cookies.RefreshTokenService;
+import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
+import com.swyp.vs.auth.service.oauth.FirstVoteCredit;
+import com.swyp.vs.auth.service.oauth.KakaoClient;
+import com.swyp.vs.common.exception.BusinessException;
+import com.swyp.vs.member.MemberQuery;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.EnumMap;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Service
+@RequiredArgsConstructor
+public class KakaoAuthService {
+
+    // returnTo 허용목록(서비스 내부 경로인지 확인)
+    private static final Pattern RETURN_PATH = Pattern.compile("/|/polls(?:/new|/[A-Za-z0-9_-]+/result)?");
+    private static final Pattern VISITOR_ID = Pattern.compile("[A-Za-z0-9_-]{1,128}");
+    private static final Pattern OPAQUE_TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private final OauthLoginAttemptRepository attempts;
+    private final DeviceRepository devices;
+    private final RefreshTokenService refreshTokens;
+    private final MemberQuery members;
+    private final KakaoClient kakao;
+    private final JwtAccessTokenIssuer accessTokens;
+    private final KakaoAuthProperties kakaoProperties;
+    private final AuthProperties settings;
+    private final Clock clock;
+    private final TransactionTemplate transaction;
+    // 첫판결
+    private final ObjectProvider<FirstVoteCredit> firstVoteCredit;
+
+    /**
+     * returnTo, firstVote 여부를 검증한다.
+     * 유효한 visitor_id 는 재사용하고, 카카오 인증 시도를 저장(state)
+     * 사용자를 카카오 로그인화면으로 보내는 인가 URL과 visitor_id 를 반환한다.
+     */
+    public StartResult start(String returnTo, String firstVoteFlag, String visitorId) {
+        String path = returnTo == null ? "/" : returnTo;
+        // 잘못된 returnTo 주소 오류
+        if (!RETURN_PATH.matcher(path).matches()) {
+            throw rejected(AUTH_INVALID_RETURN_PATH);
+        }
+        // fromFirstVote 값이 부정확함 오류
+        if (firstVoteFlag != null && !"true".equals(firstVoteFlag) && !"false".equals(firstVoteFlag)) {
+            throw rejected(AUTH_INVALID_FIRST_VOTE_POPUP_FLAG);
+        }
+
+        // visitor_id : 이미 있으면 그대로 사용, 없으면 새로 생성
+        String visitor = isValidVisitorId(visitorId) ? visitorId : newToken();
+        String state = newToken();
+        // 카카오 URI
+        URI location = kakao.authorizationUri(state);
+        Instant now = clock.instant();
+
+        // 카카오 인증시도를 트랜잭션 안에서 저장(state, visitor_id, returnTo, firstVote, 만료시각 기록)
+        transaction.executeWithoutResult(status -> {
+            int inserted = attempts.insertAttempt(
+                    stateHash(state),
+                    digest(visitor),
+                    path,
+                    "true".equals(firstVoteFlag),
+                    now.plus(kakaoProperties.stateTtl()));
+            if (inserted != 1) {
+                throw rejected(AUTH_TEMPORARILY_UNAVAILABLE);
+            }
+        });
+
+        return new StartResult(location, visitor); // 인가 URL 과 visitor_id 반환
+    }
+
+    /**
+     * 카카오 콜백 파라미터를 검증, state 소비 처리한다.
+     * 신규 가입자는 kakao_signup 쿠키와 함께 signup 화면으로, 기존 회원은 refresh token을 발급하여 returnTo 경로로 보낸다.
+     */
+    public CallbackResult callback(String state, String code, String error, String visitorId) {
+        if (!isToken(state) || !isValidVisitorId(visitorId)) {
+            throw rejected(AUTH_INVALID_STATE);
+        }
+
+        boolean hasCode = code != null;
+        boolean hasError = error != null;
+        if (hasCode == hasError || (hasCode ? code.isBlank() : error.isBlank())) {
+            throw rejected(AUTH_INVALID_CALLBACK);
+        }
+
+        // visitor_id 암호화
+        String hash = stateHash(state);
+        byte[] visitorDigest = digest(visitorId);
+
+        // state 소비 -> state_consumed_at 기록 -> 저장된 returnTo 반환
+        String returnTo = transaction.execute(status -> {
+            if (attempts.consumeState(hash, visitorDigest, clock.instant()) != 1) {
+                throw rejected(AUTH_INVALID_STATE);
+            }
+            return attempts.findById(hash).orElseThrow().getReturnTo();
+        });
+
+        // 오류가 있는 경우
+        if (hasError) {
+            if ("access_denied".equals(error)) {
+                String path = "/polls/new".equals(returnTo) ? returnTo : "/login";
+                return CallbackResult.error(path, AUTH_KAKAO_CANCELLED);
+            }
+            return CallbackResult.error("/login", AUTH_KAKAO_FAILED);
+        }
+
+        // code 로 사용자 정보 id를 조회
+        String subject = kakao.exchangeCodeForSubject(code);
+
+        // 신규 사용자는 가입 화면으로 보내고
+        // 기존 회원은 로그인 처리한다.
+        return transaction.execute(status -> {
+            Instant now = clock.instant();
+            var member = members.findByKakaoSubject(subject);
+
+            // 신규 회원
+            if (member.isEmpty()) {
+                String signupToken = newToken();
+                if (attempts.issueSignupToken(hash, subject, digest(signupToken), now.plus(settings.signupTtl()))
+                        != 1) {
+                    throw rejected(AUTH_TEMPORARILY_UNAVAILABLE);
+                }
+                return new CallbackResult("/signup/kakao", "kakao_signup", signupToken, settings.signupTtl());
+            }
+
+            // 기존 회원
+            long memberId = member.get().id();
+            long deviceId = resolveDevice(visitorDigest, now);
+            String refreshToken = refreshTokens.issueInitial(memberId, deviceId, now); // 첫판결
+            firstVoteCredit.ifAvailable(credit -> credit.linkEligibleVote(memberId, deviceId, now));
+            return new CallbackResult(returnTo, "refresh_token", refreshToken, settings.refreshTtl());
+        });
+    }
+
+    /**
+     *  kakao_signup 토큰과 visitor_id 를 검증하고 kakao_signup 을 소비 처리한다.
+     *  access, refresh token 을 발급하고 비회원 첫판결은 회원 계정에 연결한다.
+     */
+    public SignupResult signup(String signupToken, String visitorId, KakaoSignupRequest request) {
+        if (!isToken(signupToken) || !isValidVisitorId(visitorId)) {
+            throw rejected(AUTH_SIGNUP_SESSION_INVALID);
+        }
+
+        byte[] signupDigest = digest(signupToken);
+        byte[] visitorDigest = digest(visitorId);
+
+        try {
+
+            return transaction.execute(status -> {
+                Instant now = clock.instant();
+                // kakao_signup 토큰 소비 처리
+                if (attempts.consumeSignupToken(signupDigest, visitorDigest, now) != 1) {
+                    throw rejected(AUTH_SIGNUP_SESSION_INVALID);
+                }
+
+                OauthLoginAttempt attempt = attempts.findBySignupTokenDigest(signupDigest)
+                        .orElseThrow(() -> rejected(AUTH_SIGNUP_SESSION_INVALID));
+                Map<MemberQuery.AgreementType, String> versions = validateAgreements(request);
+                String subject = attempt.getKakaoSubject();
+
+                if (members.findByKakaoSubject(subject).isPresent()) {
+                    throw rejected(AUTH_ACCOUNT_ALREADY_EXISTS);
+                }
+
+                long deviceId = resolveDevice(visitorDigest, now);
+                // 회원 등록
+                var member = members.registerKakaoMember(subject, deviceId, versions, now);
+                String refreshToken = refreshTokens.issueInitial(member.id(), deviceId, now);
+                String accessToken = accessTokens.issue(member.id(), deviceId, now);
+                // 비회우너 첫판결을 회원 계정에 연결
+                firstVoteCredit.ifAvailable(credit -> credit.linkEligibleVote(member.id(), deviceId, now));
+
+                // 발급한 access, refresh token 과 returnTo, nickname 을 결과로 반환한다.
+                var body = new KakaoSignupResponse(attempt.getReturnTo(), member.nickname(), accessToken);
+                return new SignupResult(body, refreshToken, settings.refreshTtl());
+            });
+        } catch (DataIntegrityViolationException exception) {
+            // 중복 가입과 다른 제약 위반을 구분한다. 실패한 쓰기는 이미 롤백됨.
+            boolean accountExists =
+                    Boolean.TRUE.equals(transaction.execute(status -> attempts.findBySignupTokenDigest(signupDigest)
+                            .flatMap(attempt -> members.findByKakaoSubject(attempt.getKakaoSubject()))
+                            .isPresent()));
+            if (accountExists) {
+                throw rejected(AUTH_ACCOUNT_ALREADY_EXISTS);
+            }
+            throw rejected(AUTH_SIGNUP_TEMPORARILY_UNAVAILABLE);
+        }
+    }
+
+    // 가입 동의서가 명확한지 판별
+    private Map<MemberQuery.AgreementType, String> validateAgreements(KakaoSignupRequest request) {
+        if (request == null || request.agreements() == null) {
+            throw rejected(AUTH_INVALID_SIGNUP_REQUEST);
+        }
+
+        var submitted =
+                new EnumMap<MemberQuery.AgreementType, KakaoSignupRequest.Agreement>(MemberQuery.AgreementType.class);
+        for (var agreement : request.agreements()) {
+            if (agreement == null
+                    || agreement.type() == null
+                    || agreement.version() == null
+                    || agreement.version().isBlank()
+                    || agreement.agreed() == null) {
+                throw rejected(AUTH_INVALID_SIGNUP_REQUEST);
+            }
+
+            MemberQuery.AgreementType type;
+            try {
+                type = MemberQuery.AgreementType.valueOf(agreement.type());
+            } catch (IllegalArgumentException exception) {
+                throw rejected(AUTH_INVALID_SIGNUP_REQUEST);
+            }
+            if (submitted.putIfAbsent(type, agreement) != null) {
+                throw rejected(AUTH_INVALID_SIGNUP_REQUEST);
+            }
+        }
+
+        var accepted = new EnumMap<MemberQuery.AgreementType, String>(MemberQuery.AgreementType.class);
+        for (var type : MemberQuery.AgreementType.values()) {
+            var agreement = submitted.get(type);
+            if (agreement == null || !agreement.agreed()) {
+                throw rejected(
+                        switch (type) {
+                            case MINIMUM_AGE -> AUTH_AGE_CONFIRMATION_REQUIRED;
+                            case TERMS -> AUTH_TERMS_CONFIRMATION_REQUIRED;
+                            case PRIVACY -> AUTH_PRIVACY_AGREEMENT_MISSING;
+                        });
+            }
+
+            if (!agreement.version().equals(agreementVersion(type))) {
+                throw rejected(AUTH_AGREEMENT_VERSION_MISMATCH);
+            }
+            accepted.put(type, agreement.version());
+        }
+        return accepted;
+    }
+
+    // device가 이미 있지 않은지 확인.
+    private long resolveDevice(byte[] visitorDigest, Instant now) {
+        devices.ensureExists(visitorDigest, now);
+        return devices.findByVisitorCookieDigest(visitorDigest).orElseThrow().getId();
+    }
+
+    private String agreementVersion(MemberQuery.AgreementType type) {
+        return switch (type) {
+            case MINIMUM_AGE -> settings.agreements().minimumAge();
+            case TERMS -> settings.agreements().terms();
+            case PRIVACY -> settings.agreements().privacy();
+        };
+    }
+
+    private static boolean isValidVisitorId(String value) {
+        return value != null && VISITOR_ID.matcher(value).matches();
+    }
+
+    private static boolean isToken(String value) {
+        return value != null && OPAQUE_TOKEN.matcher(value).matches();
+    }
+
+    private static String newToken() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static String stateHash(String state) {
+        return HexFormat.of().formatHex(digest(state));
+    }
+
+    private static byte[] digest(String value) {
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
+    }
+
+    private static BusinessException rejected(AuthErrorCode code) {
+        return new BusinessException(code);
+    }
+
+    public record StartResult(URI location, String visitorId) {}
+
+    public record CallbackResult(String returnTo, String cookieName, String cookieValue, Duration maxAge) {
+
+        static CallbackResult error(String path, AuthErrorCode code) {
+            return new CallbackResult(path + "?error=" + code.name(), null, null, null);
+        }
+    }
+
+    public record SignupResult(KakaoSignupResponse body, String refreshToken, Duration refreshTtl) {}
+}
