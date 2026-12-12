@@ -36,15 +36,23 @@ public class RefreshToken {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
+    @Column(name = "rotated_at")
+    private Instant rotatedAt;
+
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
-    public RefreshToken(
-        Long memberId, Long deviceId, byte[] tokenDigest, Instant createdAt, Instant expiresAt) {
+    public RefreshToken(Long memberId, Long deviceId, byte[] tokenDigest, Instant createdAt, Instant expiresAt) {
         this.memberId = memberId;
         this.deviceId = deviceId;
         this.tokenDigest = tokenDigest.clone();
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
+    }
+
+    // rotate 표시
+    public void markRotated(Instant now) {
+        this.rotatedAt = now;
+        this.revokedAt = now;
     }
 }
