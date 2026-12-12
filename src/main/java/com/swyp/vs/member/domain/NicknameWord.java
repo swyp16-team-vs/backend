@@ -32,8 +32,8 @@ public class NicknameWord {
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "`type`", length = 16, nullable = false)
-    private Type type; //ADJECTIVE //ANIMAL
+    private Type type; // ADJECTIVE //ANIMAL
 
     @Column(name = "word", length = 40, nullable = false)
-    private String word; //공정한 //햄스터
+    private String word; // 공정한 //햄스터
 }

@@ -25,7 +25,7 @@ public class ImageAsset {
     private String objectKey;
 
     @Column(name = "content_type", length = 127, nullable = false)
-    private String contentType; //jpg, jpeg, png 등
+    private String contentType; // jpg, jpeg, png 등
 
     @Column(name = "size_bytes", nullable = false)
     private long sizeBytes;
