@@ -18,6 +18,7 @@ CREATE TABLE member (
     kakao_subject VARCHAR(191) NOT NULL,
     nickname      VARCHAR(81)  NOT NULL,
     device_id     BIGINT       NOT NULL,
+    role          VARCHAR(16)  NOT NULL DEFAULT 'USER',
     level_id      BIGINT       NOT NULL,
     image_id      BIGINT       NOT NULL,
     created_at    DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -26,6 +27,7 @@ CREATE TABLE member (
     CONSTRAINT uk_member_kakao_subject UNIQUE (kakao_subject),
     CONSTRAINT uk_member_nickname UNIQUE (nickname),
     CONSTRAINT uk_member_device UNIQUE (device_id),
+    CONSTRAINT ck_member_role CHECK (role IN ('USER', 'ADMIN')),
     CONSTRAINT fk_member_level FOREIGN KEY (level_id) REFERENCES level (id) ON DELETE RESTRICT,
     CONSTRAINT fk_member_image FOREIGN KEY (image_id) REFERENCES image_asset (id) ON DELETE RESTRICT,
     CONSTRAINT fk_member_device FOREIGN KEY (device_id) REFERENCES device (id) ON DELETE RESTRICT

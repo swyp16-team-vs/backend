@@ -39,7 +39,7 @@ CREATE TABLE point (
     delta           INT         NOT NULL,
     created_at      DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT uk_point_source UNIQUE (source_event_id, member_id, action_type),
+    CONSTRAINT uk_point_source UNIQUE (source_event_id, action_type),
     INDEX idx_point_member_time (member_id, created_at),
     CONSTRAINT fk_point_member FOREIGN KEY (member_id) REFERENCES member (id) ON DELETE SET NULL,
     CONSTRAINT fk_point_poll FOREIGN KEY (poll_id) REFERENCES poll (id) ON DELETE SET NULL,
