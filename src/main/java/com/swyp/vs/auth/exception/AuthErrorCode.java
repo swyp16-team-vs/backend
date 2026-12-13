@@ -7,6 +7,8 @@ import com.swyp.vs.common.exception.ErrorCode;
 import org.springframework.http.HttpStatus;
 
 public enum AuthErrorCode implements ErrorCode {
+    AUTH_REQUIRED(UNAUTHORIZED, "로그인이 필요해요."),
+    AUTH_ACCESS_TOKEN_EXPIRED(UNAUTHORIZED, "액세스 토큰이 만료되었어요."),
     AUTH_INVALID_RETURN_PATH(FOUND, "허용되지 않은 복귀 경로입니다."),
     AUTH_INVALID_FIRST_VOTE_POPUP_FLAG(FOUND, "첫 판결 팝업 값이 올바르지 않습니다."),
     AUTH_INVALID_STATE(FOUND, "인증 요청이 만료됐거나 이미 사용됐습니다."),
@@ -14,7 +16,6 @@ public enum AuthErrorCode implements ErrorCode {
     AUTH_KAKAO_CANCELLED(FOUND, "카카오 인증이 취소됐습니다."),
     AUTH_KAKAO_FAILED(FOUND, "카카오 인증에 실패했습니다."),
     AUTH_TEMPORARILY_UNAVAILABLE(FOUND, "잠시 후 다시 로그인해 주세요."),
-
     AUTH_INVALID_SIGNUP_REQUEST(BAD_REQUEST, "가입 요청을 확인해 주세요."),
     AUTH_SIGNUP_SESSION_INVALID(UNAUTHORIZED, "카카오 인증부터 다시 진행해 주세요."),
     AUTH_ACCOUNT_ALREADY_EXISTS(CONFLICT, "이미 가입된 카카오 계정입니다."),
