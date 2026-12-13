@@ -53,8 +53,16 @@ CREATE TABLE nickname_word (
 ) DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE withdrawal_guard (
+    id             BIGINT      NOT NULL AUTO_INCREMENT,
+    member_id      BIGINT,
+    requested_at   DATETIME(6),
+    completed_at   DATETIME(6),
+    next_retry_at  DATETIME(6),
     subject_digest BINARY(32)  NOT NULL,
     expires_at     DATETIME(6) NOT NULL,
-    PRIMARY KEY (subject_digest),
-    INDEX idx_withdrawal_guard_expiry (expires_at)
+    PRIMARY KEY (id),
+    CONSTRAINT uk_withdrawal_guard_member UNIQUE (member_id),
+    INDEX idx_withdrawal_guard_expiry (expires_at),
+    INDEX idx_withdrawal_guard_subject_expiry (subject_digest, expires_at),
+    INDEX idx_withdrawal_guard_pending (completed_at, next_retry_at)
 ) DEFAULT CHARSET = utf8mb4;
