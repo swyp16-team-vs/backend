@@ -2,7 +2,7 @@ package com.swyp.vs.member.controller;
 
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,7 +87,7 @@ class MemberControllerTest {
     }
 
     @Test
-    void 닉네임_후보를_정상적으로_발급하면_201을_반환한다() throws Exception {
+    void 닉네임_후보를_정상적으로_발급하면_200을_반환한다() throws Exception {
 
         // given
         로그인한_회원이다();
@@ -95,10 +95,9 @@ class MemberControllerTest {
         when(nicknameService.issueNicknameCandidate()).thenReturn(IssueNicknameCandidateResponse.from("공정한 수달"));
 
         // when & then
-        mockMvc.perform(post(URL)
-                        .header(HttpHeaders.AUTHORIZATION, authorization)
+        mockMvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, authorization)
                         .header(HttpHeaders.ORIGIN, ORIGIN))
-                .andExpect(status().isCreated())
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.nickname").value("공정한 수달"))
                 .andExpect(jsonPath("$.data.nicknameId").doesNotExist());
     }
@@ -106,7 +105,7 @@ class MemberControllerTest {
     @Test
     void 인증_헤더가_없으면_401을_반환한다() throws Exception {
 
-        mockMvc.perform(post(URL).header(HttpHeaders.ORIGIN, ORIGIN))
+        mockMvc.perform(get(URL).header(HttpHeaders.ORIGIN, ORIGIN))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
 
@@ -116,8 +115,7 @@ class MemberControllerTest {
     @Test
     void 유효하지_않은_토큰이면_401을_반환한다() throws Exception {
 
-        mockMvc.perform(post(URL)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token")
+        mockMvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token")
                         .header(HttpHeaders.ORIGIN, ORIGIN))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
@@ -132,8 +130,7 @@ class MemberControllerTest {
         String expiredToken = accessTokens.issue(MEMBER_ID, DEVICE_ID, NOW.minus(Duration.ofHours(1)));
 
         // when & then
-        mockMvc.perform(post(URL)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken)
+        mockMvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken)
                         .header(HttpHeaders.ORIGIN, ORIGIN))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_ACCESS_TOKEN_EXPIRED"));
@@ -146,8 +143,7 @@ class MemberControllerTest {
 
         when(members.existsById(MEMBER_ID)).thenReturn(false);
 
-        mockMvc.perform(post(URL)
-                        .header(HttpHeaders.AUTHORIZATION, authorization)
+        mockMvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, authorization)
                         .header(HttpHeaders.ORIGIN, ORIGIN))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
@@ -162,8 +158,7 @@ class MemberControllerTest {
 
         when(withdrawals.isWithdrawalRequested(MEMBER_ID)).thenReturn(true);
 
-        mockMvc.perform(post(URL)
-                        .header(HttpHeaders.AUTHORIZATION, authorization)
+        mockMvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, authorization)
                         .header(HttpHeaders.ORIGIN, ORIGIN))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
@@ -179,8 +174,7 @@ class MemberControllerTest {
         when(nicknameService.issueNicknameCandidate())
                 .thenThrow(new BusinessException(MemberErrorCode.MEMBER_NICKNAME_CANDIDATES_EXHAUSTED));
 
-        mockMvc.perform(post(URL)
-                        .header(HttpHeaders.AUTHORIZATION, authorization)
+        mockMvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, authorization)
                         .header(HttpHeaders.ORIGIN, ORIGIN))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("MEMBER_NICKNAME_CANDIDATES_EXHAUSTED"));
@@ -194,8 +188,7 @@ class MemberControllerTest {
         when(nicknameService.issueNicknameCandidate())
                 .thenThrow(new BusinessException(MemberErrorCode.MEMBER_NICKNAME_CANDIDATE_UNAVAILABLE));
 
-        mockMvc.perform(post(URL)
-                        .header(HttpHeaders.AUTHORIZATION, authorization)
+        mockMvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, authorization)
                         .header(HttpHeaders.ORIGIN, ORIGIN))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("MEMBER_NICKNAME_CANDIDATE_UNAVAILABLE"));

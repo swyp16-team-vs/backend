@@ -24,13 +24,10 @@ public class MemberController {
      */
     @GetMapping("/me/nickname-candidates")
     public ResponseEntity<ApiResponse<IssueNicknameCandidateResponse>> getNicknameCandidate(
-        @LoginUser AuthenticatedMember member
-    ) {
+            @LoginUser AuthenticatedMember member) {
         return ResponseEntity.ok()
-            .cacheControl(CacheControl.noStore())
-            .body(ApiResponse.of(
-                nicknameService.issueNicknameCandidate()
-            ));
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.of(nicknameService.issueNicknameCandidate()));
     }
     /**
      * 로그인한 회원의 닉네임을 변경한다.
