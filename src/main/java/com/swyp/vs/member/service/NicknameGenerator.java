@@ -1,11 +1,8 @@
 package com.swyp.vs.member.service;
 
 import com.swyp.vs.member.domain.NicknameWord;
-import com.swyp.vs.member.repository.MemberRepository;
 import com.swyp.vs.member.repository.NicknameWordRepository;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -14,30 +11,29 @@ import org.springframework.stereotype.Component;
 public class NicknameGenerator {
 
     private final NicknameWordRepository nicknameWords;
-    private final MemberRepository members;
 
+    /**
+     * 회원가입 시 사용 가능한 닉네임을 생성한다.
+     */
     public String generateAvailable() {
-        var adjectives = nicknameWords.findAllByType(NicknameWord.Type.ADJECTIVE);
-        var animals = nicknameWords.findAllByType(NicknameWord.Type.ANIMAL);
+        return findAvailable().orElseThrow(() -> new IllegalStateException("사용 가능한 닉네임이 없습니다."));
+    }
 
-        if (adjectives.isEmpty() || animals.isEmpty()) {
+    /**
+     * 현재 어떤 회원도 사용하지 않는 랜덤 닉네임을 조회한다.
+     */
+    public Optional<String> findAvailable() {
+        var nickname = nicknameWords.findRandomAvailableNickname();
+
+        if (nickname.isPresent()) {
+            return nickname;
+        }
+
+        if (!nicknameWords.existsByType(NicknameWord.Type.ADJECTIVE)
+                || !nicknameWords.existsByType(NicknameWord.Type.ANIMAL)) {
             throw new IllegalStateException("닉네임 생성에 필요한 단어가 없습니다.");
         }
 
-        List<String> candidates = new ArrayList<>();
-        for (var adjective : adjectives) {
-            for (var animal : animals) {
-                candidates.add(adjective.getWord() + " " + animal.getWord());
-            }
-        }
-        Collections.shuffle(candidates);
-
-        for (String candidate : candidates) {
-            if (!members.existsByNickname(candidate)) {
-                return candidate;
-            }
-        }
-
-        throw new IllegalStateException("사용 가능한 닉네임이 없습니다.");
+        return Optional.empty();
     }
 }

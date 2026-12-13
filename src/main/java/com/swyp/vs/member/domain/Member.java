@@ -43,4 +43,9 @@ public class Member extends BaseEntity {
         this.levelId = levelId;
         this.imageId = imageId;
     }
+
+    // 회원의 닉네임을 변경한다.
+    public void changeNickname(String nickname) {
+        this.nickname = nickname;
+    }
 }

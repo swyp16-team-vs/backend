@@ -1,11 +1,12 @@
 package com.swyp.vs.auth.controller;
 
-import static com.swyp.vs.auth.exception.AuthErrorCode.AUTH_ACCESS_TOKEN_INVALID;
+import static com.swyp.vs.auth.exception.AuthErrorCode.*;
 
-import com.swyp.vs.auth.AuthenticatedMember;
-import com.swyp.vs.auth.LoginUser;
+import com.swyp.vs.auth.config.AuthProperties;
 import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
 import com.swyp.vs.auth.service.oauth.KakaoUnlinkService;
+import com.swyp.vs.common.auth.AuthenticatedMember;
+import com.swyp.vs.common.auth.LoginUser;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.member.MemberQuery;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class LoginUserArgumentResolver implements HandlerMethodArgumentResolver 
     private final JwtAccessTokenIssuer accessTokens;
     private final MemberQuery members;
     private final KakaoUnlinkService withdrawals;
+    private final AuthProperties settings;
 
     /**
      * 컨트롤러 인자에 @LoginUser 가 붙었는지 확인
@@ -43,18 +45,32 @@ public class LoginUserArgumentResolver implements HandlerMethodArgumentResolver 
             ModelAndViewContainer container,
             NativeWebRequest request,
             WebDataBinderFactory binderFactory) {
+
         if (parameter.getParameterType() != AuthenticatedMember.class) {
             throw new IllegalStateException("@LoginUser는 AuthenticatedMember 인자에 사용해야 합니다.");
         }
 
-        var identity = accessTokens
-                .findBearerIdentity(request.getHeader(HttpHeaders.AUTHORIZATION))
-                .orElseThrow(() -> new BusinessException(AUTH_ACCESS_TOKEN_INVALID));
+        var identity = accessTokens.requireBearerIdentity(request.getHeader(HttpHeaders.AUTHORIZATION));
 
         if (!members.existsById(identity.memberId()) || withdrawals.isWithdrawalRequested(identity.memberId())) {
-            throw new BusinessException(AUTH_ACCESS_TOKEN_INVALID);
+            throw new BusinessException(AUTH_REQUIRED);
+        }
+
+        LoginUser loginUser = parameter.getParameterAnnotation(LoginUser.class);
+
+        if (loginUser != null && loginUser.requireOrigin()) {
+            validateOrigin(request.getHeader(HttpHeaders.ORIGIN));
         }
 
         return new AuthenticatedMember(identity.memberId(), identity.deviceId());
+    }
+
+    /**
+     * origin 검증
+     */
+    private void validateOrigin(String origin) {
+        if (!settings.frontendOrigin().toString().equals(origin)) {
+            throw new BusinessException(AUTH_INVALID_ORIGIN);
+        }
     }
 }
