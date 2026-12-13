@@ -9,10 +9,15 @@ Table member {
   kakao_subject varchar(191) [not null, unique] //카카오가 내려준 회원번호.
   nickname varchar(81) [not null, unique]
   device_id bigint [not null, unique]
+  role varchar(16) [not null, default: 'USER'] //USER, ADMIN. ADMIN은 DB에서 수동 부여
   level_id bigint [not null]
   image_id bigint [not null]
   created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
   updated_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`, note: 'ON UPDATE CURRENT_TIMESTAMP(6)']
+
+  checks {
+    `role IN ('USER', 'ADMIN')`
+  }
 }
 
 Table oauth_login_attempts {
@@ -407,11 +412,19 @@ Table server_event {
   event_type varchar(40) [not null]
   idempotency_key varchar(191) [not null, unique]
   request_hash binary(32) [null] //요청 본문의 SHA-256. 같은 멱등 키를 다른 본문으로 재사용하면 422 COMMON_IDEMPOTENCY_KEY_REUSED
+  category varchar(40) [null] //사연 파기 후에도 판정할 수 있게 남기는 값
+  decision_value int [null] //고른 편. vote.decision_value와 같은 0~10
+  ai_decision_value int [null] //이벤트 시점의 AI 판결값. 판결 전이면 NULL
   occurred_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
 
   indexes {
     (vote_id, event_type) [unique]
     (event_type, occurred_at) [name: 'idx_server_event_type_time']
+  }
+
+  checks {
+    `decision_value BETWEEN 0 AND 10`
+    `ai_decision_value BETWEEN 0 AND 10`
   }
 }
 
@@ -426,7 +439,7 @@ Table point {
   created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
 
   indexes {
-    (source_event_id, member_id, action_type) [unique]
+    (source_event_id, action_type) [unique]
     (member_id, created_at) [name: 'idx_point_member_time'] //포인트 내역 조회 시
   }
 }
