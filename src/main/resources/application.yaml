@@ -28,3 +28,24 @@ springdoc:
     path: /api/v3/api-docs
   swagger-ui:
     path: /api/swagger-ui.html
+
+auth:
+  frontend-origin: "${AUTH_FRONTEND_ORIGIN:/}"
+  signup-ttl: "${AUTH_SIGNUP_TTL:PT10M}"
+  refresh-ttl: "${AUTH_REFRESH_TTL:P14D}"
+  agreements:
+    minimum-age: "${AUTH_MINIMUM_AGE_VERSION:}"
+    terms: "${AUTH_TERMS_VERSION:}"
+    privacy: "${AUTH_PRIVACY_VERSION:}"
+  jwt:
+    secret: "${JWT_SECRET}"
+    issuer: "${JWT_ISSUER}"
+    access-ttl: "${JWT_ACCESS_TTL:PT15M}"
+  kakao:
+    client-id: "${KAKAO_CLIENT_ID:}"
+    client-secret : "${KAKAO_CLIENT_SECRET:}"
+    redirect-uri: "${KAKAO_REDIRECT_URI:}"
+    state-ttl: "${KAKAO_STATE_TTL:PT5M}"
+    app-id: "${KAKAO_APP_ID:}"
+    primary-admin-key: "${KAKAO_PRIMARY_ADMIN_KEY:}"
+    withdrawal-digest-secret: "${KAKAO_WITHDRAWAL_DIGEST_SECRET:}"

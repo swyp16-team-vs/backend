@@ -1,0 +1,102 @@
+package com.swyp.vs.auth.repository;
+
+import com.swyp.vs.auth.domain.OauthLoginAttempt;
+import java.time.Instant;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+public interface OauthLoginAttemptRepository extends Repository<OauthLoginAttempt, String> {
+    Optional<OauthLoginAttempt> findById(String stateHash);
+
+    Optional<OauthLoginAttempt> findBySignupTokenDigest(byte[] signupTokenDigest);
+
+    // 인증 시작할 때 데이터 저장
+    @Modifying
+    @Query(value = """
+            INSERT INTO oauth_login_attempts (
+                state_hash, visitor_cookie_digest, return_to, from_first_vote, expires_at
+            ) VALUES (
+                :stateHash, :visitorDigest, :returnTo, :fromFirstVote, :expiresAt
+            )
+            """, nativeQuery = true)
+    int insertAttempt(
+            @Param("stateHash") String stateHash,
+            @Param("visitorDigest") byte[] visitorDigest,
+            @Param("returnTo") String returnTo,
+            @Param("fromFirstVote") boolean fromFirstVote,
+            @Param("expiresAt") Instant expiresAt);
+
+    // 카카오 콜백에서 Oauth state 를 사용 처리한다.
+    // state와 방문자 쿠키 해시가 일치하고, 미사용이며, 만료 전인 행만 갱신한다.
+    @Modifying
+    @Query(value = """
+            UPDATE OauthLoginAttempt a
+                SET a.stateConsumedAt = :now
+            WHERE a.stateHash = :stateHash
+                AND a.visitorCookieDigest = :visitorDigest
+                AND a.stateConsumedAt IS NULL
+                AND a.expiresAt > :now
+    """)
+    int consumeState(
+            @Param("stateHash") String stateHash,
+            @Param("visitorDigest") byte[] visitorDigest,
+            @Param("now") Instant now);
+
+    // 가입 대기 토큰을 발급한다.
+    // state 가 이미 소비도댔고, kakao_signup 대기 토큰이 아직 발급되지 않은 상태
+    // kakao_signup 대기 토큰 원본은 쿠키로 전달, db에는 해시값만 저장한다.
+    // return 1  = 가입 대기 정보 저장 성공, 0 = 조건 충족하는 행이 없음, 실패
+    @Modifying
+    @Query("""
+        UPDATE OauthLoginAttempt a
+        SET a.kakaoSubject = :kakaoSubject,
+            a.signupTokenDigest = :signupDigest,
+            a.signupExpiresAt = :signupExpiresAt
+        WHERE a.stateHash = :stateHash
+            AND a.stateConsumedAt IS NOT NULL
+            AND a.signupTokenDigest IS NULL
+    """)
+    int issueSignupToken(
+            @Param("stateHash") String stateHash,
+            @Param("kakaoSubject") String kakaoSubject,
+            @Param("signupDigest") byte[] signupDigest,
+            @Param("signupExpiresAt") Instant signupExpiresAt);
+
+    /**
+     *  신규 가입 요청에서 kakao_signup 토큰을 사용처리한다.
+     *  kakao_signup 토큰이 일치하고, 미사용이며, 가입 만료 전이면서,
+     *  visit_id 쿠키 해시가 일치하는 행을 찾는다.
+     *  return 1 = 소비 성공, 0 = 조건을 충족하는 행이 없다.
+     */
+    @Modifying
+    @Query("""
+        UPDATE OauthLoginAttempt a
+            SET a.signupConsumedAt = :now
+                WHERE a.signupTokenDigest = :signupDigest
+                    AND a.visitorCookieDigest = :visitorDigest
+                        AND a.signupConsumedAt IS NULL
+                            AND a.signupExpiresAt > :now
+    """)
+    int consumeSignupToken(
+            @Param("signupDigest") byte[] signupDigest,
+            @Param("visitorDigest") byte[] visitorDigest,
+            @Param("now") Instant now);
+
+    /**
+     * 연결 해제된 카카오 계정의 토큰을 모두 소비처리한다.
+     * 예시 상황: 사용자가 카카오 인증을 마치고 가입화면에 머물다가 카카오에서 연결을 끊었을 때
+     * -> 아직 사용하지 않고 만료되지도 않은 토큰을 처리한다.
+     */
+    @Modifying
+    @Query("""
+        update OauthLoginAttempt attempt
+        set attempt.signupConsumedAt = :now
+        where attempt.signupConsumedAt is null
+         and attempt.kakaoSubject = :subject
+         and attempt.signupExpiresAt > :now
+""")
+    int invalidatePendingSignupTokens(@Param("subject") String subject, @Param("now") Instant now);
+}
