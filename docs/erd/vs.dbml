@@ -12,6 +12,7 @@ Table member {
   role varchar(16) [not null, default: 'USER'] //USER, ADMIN. ADMIN은 DB에서 수동 부여
   level_id bigint [not null]
   image_id bigint [not null]
+  first_bonus_eligible boolean [not null, default: true] //가입 당시의 첫 행동 보너스 지급 자격을 저장하는 컬럼
   created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
   updated_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`, note: 'ON UPDATE CURRENT_TIMESTAMP(6)']
 
@@ -47,6 +48,8 @@ Table withdrawal_guard {
   member_id bigint [null, unique]
   requested_at datetime(6) [null] // 탈퇴 요청 접수 시각. 기존 기록은 NULL 허용
   completed_at datetime(6) [null] // 탈퇴 데이터 정리 완료 시각. 정리 전에는 NULL
+  unlinked_at datetime(6) [null] //	카카오 연결 해제 확인 시각
+  retry_count int [not null, default: 0] //	탈퇴 처리 실패 누적 횟수(실패 횟수에 따라 재시도 간격을 늘리기 위함)
   next_retry_at datetime(6) [null] // 정리 실패 후 다음 재시도 예정 시각
   subject_digest binary(32) [not null] // 카카오 회원번호의 HMAC-SHA-256 값
   expires_at datetime(6) [not null] // 재가입 시 첫 보너스 지급 제한이 끝나는 시각
@@ -476,7 +479,7 @@ Ref: member.device_id > device.id [delete : restrict]
 Ref: consent.member_id > member.id [delete: cascade]
 Ref: badge.image_id > image_asset.id [delete: restrict]
 
-Ref: member_badge.member_id > member.id [delete: cascade]
+Ref: member_badge.member_id > member.id [delete: set null] //new 집계용 유지
 Ref: member_badge.badge_id > badge.id [delete: restrict]
 
 Ref: attendance.member_id > member.id [delete: cascade]
@@ -485,16 +488,16 @@ Ref: reason_option.poll_id > poll.id [delete: cascade]
 
 Ref: poll.id - ai_verdict.poll_id [delete: cascade]
 Ref: poll.author_device_id > device.id [delete: set null]
-Ref: poll.author_id > member.id [delete: set null]
+Ref: poll.author_id > member.id [delete: cascade] //new 탈퇴한 멤버가 쓴 사연 삭제
 
-Ref: ai_call.member_id > member.id [delete: cascade] // ai_reason_call에서 ai_call로 이름 변경
-Ref: ai_call.poll_id > poll.id [delete: set null] // ai_reason_call에서 ai_call로 이름 변경
+Ref: ai_call.member_id > member.id [delete: cascade]
+Ref: ai_call.poll_id > poll.id [delete: set null]
 
 Ref: share_link.poll_id > poll.id [delete: cascade]
 Ref: share_link.sharer_device_id > device.id [delete: restrict]
 Ref: share_link.sharer_member_id > member.id [delete: set null]
 
-Ref: vote.member_id > member.id [delete: set null]
+Ref: vote.member_id > member.id [delete: set null] //남의 사연에 준 투표는 유지
 Ref: vote.device_id > device.id [delete: restrict]
 Ref: vote.poll_id > poll.id [delete: cascade]
 Ref: vote.share_link_id > share_link.id [delete: set null]
@@ -503,7 +506,7 @@ Ref: vote_reason_option.(poll_id, vote_id) > vote.(poll_id, id) [delete: cascade
 Ref: vote_reason_option.(poll_id, reason_option_id) > reason_option.(poll_id, id) [delete: cascade]
 
 Ref: vote.id - other_opinion.vote_id [delete: cascade]
-Ref: other_opinion.member_id > member.id [delete: cascade]
+Ref: other_opinion.member_id > member.id [delete: cascade] //남의 사연에 쓴 기타 의견은 삭제
 Ref: other_opinion.device_id > device.id [delete: restrict]
 
 Ref: report.device_id > device.id [delete: restrict]
@@ -516,12 +519,12 @@ Ref: poll_reason_result.(poll_id, reason_option_id) > reason_option.(poll_id, id
 Ref: poll_pass.device_id > device.id [delete: cascade]
 Ref: poll_pass.poll_id > poll.id [delete: cascade]
 
-Ref: server_event.member_id > member.id [delete: set null]
+Ref: server_event.member_id > member.id [delete: set null] //집게용 유지
 Ref: server_event.device_id > device.id [delete: set null]
 Ref: server_event.vote_id > vote.id [delete: set null]
 Ref: server_event.poll_id > poll.id [delete: set null]
 
-Ref: point.member_id > member.id [delete: set null]
+Ref: point.member_id > member.id [delete: set null] //집계용 유지
 Ref: point.poll_id > poll.id [delete: set null]
 Ref: point.source_event_id > server_event.id [delete: restrict]
 
