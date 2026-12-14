@@ -49,3 +49,9 @@ auth:
     app-id: "${KAKAO_APP_ID:}"
     primary-admin-key: "${KAKAO_PRIMARY_ADMIN_KEY:}"
     withdrawal-digest-secret: "${KAKAO_WITHDRAWAL_DIGEST_SECRET:}"
+
+openai:
+  api-key: "${OPENAI_API_KEY:}"
+  model: "${OPENAI_MODEL:}"
+  base-url: "https://api.openai.com"
+  timeout: PT10S
