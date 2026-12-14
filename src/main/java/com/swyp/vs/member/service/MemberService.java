@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MemberService implements MemberQuery {
+
     private static final int DEFAULT_LEVEL_NUMBER = 1;
     private static final String DEFAULT_PROFILE_OBJECT_KEY = "profiles/default.png";
 
@@ -29,15 +30,27 @@ public class MemberService implements MemberQuery {
     private final ImageAssetRepository imageAssets;
     private final NicknameGenerator nicknameGenerator;
 
+    /**
+     * 카카오 회원번호로 기존 회원 조회한다.
+     * 연결된 계정이 없다면 빈 결과 반환한다.
+     */
     @Override
     public Optional<Account> findByKakaoSubject(String subject) {
         return members.findByKakaoSubject(subject).map(member -> new Account(member.getId(), member.getNickname()));
     }
 
+    /**
+     * 가입에 필요한 기본 레벨과 이미지, 닉네임으로 회원을 등록한다.
+     * 약관 동의 이력을 저장하고 인증 처리에 필요한 회원 정보를 반환한다.
+     */
     @Override
     @Transactional
     public Account registerKakaoMember(
-            String subject, long deviceId, Map<AgreementType, String> versions, Instant now) {
+            String subject,
+            long deviceId,
+            Map<AgreementType, String> versions,
+            Instant now,
+            boolean firstBonusEligible) {
 
         var level = levels.findByLevelNumber(DEFAULT_LEVEL_NUMBER)
                 .orElseThrow(() -> new IllegalStateException("가입 기본 레벨이 없습니다."));
@@ -47,7 +60,15 @@ public class MemberService implements MemberQuery {
                 .orElseThrow(() -> new IllegalStateException("가입 기본 프로필 이미지가 없습니다."));
 
         String nickname = nicknameGenerator.generateAvailable();
-        Member member = members.save(new Member(subject, nickname, deviceId, level.getId(), profileImage.getId()));
+        Member member = new Member(subject, nickname, deviceId, level.getId(), profileImage.getId());
+
+        // 30 이내에 재가입한 회원의 첫 행동 보너스를 제한
+        if (!firstBonusEligible) {
+            member.restrictFirstBonus();
+        }
+
+        members.save(member);
+
         Long memberId = member.getId();
         consents.saveAll(List.of(
                 new Consent(memberId, Consent.Kind.MINIMUM_AGE, versions.get(AgreementType.MINIMUM_AGE), now),
@@ -57,6 +78,10 @@ public class MemberService implements MemberQuery {
         return new Account(memberId, member.getNickname());
     }
 
+    /**
+     * 세션을 변경하기 전에 회원 행에 쓰기 잠금을 건다.
+     * 이미 삭제된 회원이면 잠금을 획득하지 못했음을 반환한다.
+     */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean lockForSessionChange(long memberId) {
@@ -64,10 +89,75 @@ public class MemberService implements MemberQuery {
     }
 
     /**
-     * 회원 ID에 해당하는 계정이 존재하는지 조회한다.
+     * 회원 ID에 해당하는 계정이 남아 있는지 확인한다.
+     * 삭제된 계정의 액세스 토큰 사용을 차단하는 데 사용한다.
      */
     @Override
     public boolean existsById(long memberId) {
         return members.existsById(memberId);
+    }
+
+    /**
+     * 인증된 memberId 에 대응하는 카카오 회원번호를 조회한다.
+     */
+    @Override
+    public Optional<String> findWithdrawalSubject(long memberId) {
+
+        return members.findById(memberId)
+            .map(Member::getKakaoSubject);
+    }
+
+    /**
+     * 웹훅 수신 시점에 존재하던 회원만 찾는다. 기존 계정 삭제 후 재가입한 새 계정의 탈퇴를 예방한다.
+     */
+    @Override
+    public Optional<Account> findAtUnlink(String subject, Instant received) {
+
+        return members.findByKakaoSubject(subject)
+                .filter(member -> !member.getCreatedAt().isAfter(received))
+                .map(member -> new Account(member.getId(), member.getNickname()));
+    }
+
+    /**
+     * 탈퇴 접수 시 공개 및 검수 중인 사연을 숨긴다.
+     */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void hideAuthoredPolls(long memberId) {
+        members.hideAuthoredPolls(memberId);
+    }
+
+    /**
+     * 작성 사연의 삭제를 확정하고 포인트와 회원을 삭제한다.
+     * 연결된 데이터는 외래 키 정책에 따른다.
+     */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteWithdrawnMember(long memberId, Instant now) {
+
+        members.deleteAuthoredPolls(memberId, now); // 작성자가 쓴 사연
+
+        members.deleteById(memberId);
+        members.flush();
+    }
+    /**
+     * 보관 기한이 지난 삭제 사연을 오래된 순으로 파기한다.
+     * 사연에 달린 투표와 의견은 외래 키의 연쇄 삭제에 맡긴다.
+     */
+    @Override
+    @Transactional
+    public void purgeDeletedPolls(Instant cutoff) {
+
+        members.purgeDeletedPolls(cutoff);
+    }
+
+    /**
+     * 보상 처리기가 첫 사연·판결·출석 시점에 가입 당시의 지급 자격을 확인한다.
+     * 삭제된 계정은 지급 대상에서 제외한다.
+     */
+    @Override
+    public boolean isFirstBonusEligible(long memberId) {
+
+        return members.findById(memberId).map(Member::isFirstBonusEligible).orElse(false);
     }
 }

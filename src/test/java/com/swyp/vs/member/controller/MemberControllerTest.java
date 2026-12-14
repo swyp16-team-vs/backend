@@ -8,8 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.swyp.vs.auth.config.AuthProperties;
 import com.swyp.vs.auth.controller.LoginUserArgumentResolver;
+import com.swyp.vs.auth.service.WithdrawalService;
 import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
-import com.swyp.vs.auth.service.oauth.KakaoUnlinkService;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.GlobalExceptionHandler;
 import com.swyp.vs.member.MemberQuery;
@@ -50,7 +50,7 @@ class MemberControllerTest {
     private MemberQuery members;
 
     @Mock
-    private KakaoUnlinkService withdrawals;
+    private WithdrawalService withdrawals;
 
     private MockMvc mockMvc;
     private JwtAccessTokenIssuer accessTokens;
