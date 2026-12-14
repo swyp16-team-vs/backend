@@ -45,4 +45,4 @@
 - 현재 단계: 완료 (main 병합)
 - 다음 할 일: 서버 환경 확인 후 dev 반영(보류), seed 데이터 마이그레이션, 탈퇴 정리 작업(auth)
 - 주의사항: 스키마 변경은 V10부터 새 파일로 추가하고 vs.dbml도 함께 수정
-- 관련 PR: #44 (병합), #43 (닫음)
+- 관련 PR: https://github.com/swyp16-team-vs/backend/pull/44 (병합), https://github.com/swyp16-team-vs/backend/pull/43 (닫음)
