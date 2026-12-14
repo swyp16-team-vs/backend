@@ -7,13 +7,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.swyp.vs.auth.controller.LoginUserArgumentResolver;
+import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.poll.Viewer;
 import com.swyp.vs.poll.domain.Category;
 import com.swyp.vs.poll.domain.JudgeType;
+import com.swyp.vs.poll.domain.Side;
 import com.swyp.vs.poll.domain.ViewerState;
 import com.swyp.vs.poll.dto.response.PollCardResponse;
+import com.swyp.vs.poll.dto.response.PollDetailResponse;
 import com.swyp.vs.poll.dto.response.PollListMeta;
 import com.swyp.vs.poll.dto.response.PollPage;
+import com.swyp.vs.poll.dto.response.PollPreviewResponse;
+import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.service.PollBrowseService;
 import java.time.Instant;
 import java.util.List;
@@ -23,6 +28,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -80,5 +86,62 @@ class PollControllerTest {
         mockMvc.perform(get("/api/v1/polls/slug/next"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void 상세는_선택지와_조회자_상태를_응답하고_내부_id를_담지_않는다() throws Exception {
+        var detail = new PollDetailResponse(
+                "slug",
+                "제목",
+                Category.DAILY,
+                JudgeType.BINARY,
+                "A안",
+                "B안",
+                "본문",
+                Instant.parse("2026-12-14T00:00:00Z"),
+                Instant.parse("2026-12-15T00:00:00Z"),
+                false,
+                3,
+                ViewerState.VOTABLE,
+                List.of(new PollDetailResponse.Reason("publicId", Side.values()[0], "이유")));
+        given(service.getPoll("slug", Viewer.anonymous())).willReturn(detail);
+
+        mockMvc.perform(get("/api/v1/polls/slug"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.slug").value("slug"))
+                .andExpect(jsonPath("$.data.id").doesNotExist())
+                .andExpect(jsonPath("$.data.voteCount").value(3))
+                .andExpect(jsonPath("$.data.viewerState").value("VOTABLE"))
+                .andExpect(jsonPath("$.data.reasonOptions[0].publicId").value("publicId"))
+                .andExpect(jsonPath("$.data.reasonOptions[0].id").doesNotExist());
+    }
+
+    @Test
+    void 미리보기는_조회자와_무관한_필드만_응답한다() throws Exception {
+        var preview = new PollPreviewResponse(
+                "slug", "제목", Category.DAILY, "A안", "B안", "본문", Instant.parse("2026-12-15T00:00:00Z"), false);
+        given(service.getPreview("slug")).willReturn(preview);
+
+        mockMvc.perform(get("/api/v1/polls/slug/preview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.slug").value("slug"))
+                .andExpect(jsonPath("$.data.id").doesNotExist())
+                .andExpect(jsonPath("$.data.viewerState").doesNotExist())
+                .andExpect(jsonPath("$.data.voteCount").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = PollErrorCode.class,
+            names = {"POLL_NOT_FOUND", "POLL_DELETED", "POLL_HIDDEN"})
+    void 볼_수_없는_사연은_상세와_미리보기에서_404와_code를_응답한다(PollErrorCode errorCode) throws Exception {
+        given(service.getPoll(any(), any())).willThrow(new BusinessException(errorCode));
+        given(service.getPreview(any())).willThrow(new BusinessException(errorCode));
+
+        for (String path : List.of("/api/v1/polls/slug", "/api/v1/polls/slug/preview")) {
+            mockMvc.perform(get(path))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(errorCode.name()));
+        }
     }
 }
