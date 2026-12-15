@@ -38,6 +38,4 @@ class PollServiceTest {
 
         assertThat(count).isZero();
     }
-
-
 }
