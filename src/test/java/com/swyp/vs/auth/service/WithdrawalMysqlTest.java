@@ -90,8 +90,8 @@ class WithdrawalMysqlTest {
                 """, id);
         db.update("insert into `point` (member_id,source_event_id,action_type,delta) values (?,1,'VOTE',10)", id);
         db.update("""
-                insert into badge (id,name,category,hint,code,description,image_id)
-                select 1,'첫 판결','시작','첫 판결','FIRST_VOTE','첫 판결 완료', image_id from `member` where id=?
+                insert into badge (id,name,category,hint,code,description)
+                select 1,'첫 판결','시작','첫 판결','FIRST_VOTE','첫 판결 완료' from `member` where id=?
                 """, id);
         db.update("insert into member_badge (member_id,badge_id) values (?,1)", id);
         return id;
