@@ -68,6 +68,9 @@ public class AiVerdict {
 
     private Instant generatedAt;
 
+    public static final int MANUAL_RETRY_LIMIT = 3;
+    public static final int ATTEMPT_LIMIT = 5;
+
     public static AiVerdict pending(Poll poll, Instant now) {
         AiVerdict verdict = new AiVerdict();
         verdict.poll = poll;
@@ -76,5 +79,19 @@ public class AiVerdict {
         verdict.attemptCount = 1;
         verdict.requestedAt = now;
         return verdict;
+    }
+
+    /** FAILED 판결을 수동 시도로 다시 시작한다. 호출하기 전에 횟수 상한을 확인한다. */
+    public void startManualRetry(Instant now) {
+        status = AiVerdictStatus.PENDING;
+        manualRetryCount++;
+        attemptCount++;
+        manualAttempt = true;
+        requestedAt = now;
+    }
+
+    /** 수동 상한과 전체 시도 상한 중 먼저 닿는 쪽 기준의 남은 수동 재시도 횟수 */
+    public int remainingRetries() {
+        return Math.max(0, Math.min(MANUAL_RETRY_LIMIT - manualRetryCount, ATTEMPT_LIMIT - attemptCount));
     }
 }

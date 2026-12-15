@@ -1,0 +1,71 @@
+package com.swyp.vs.ai.dto.request;
+
+import com.swyp.vs.ai.domain.ReasonScope;
+import com.swyp.vs.ai.domain.Side;
+import jakarta.validation.Constraint;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.Payload;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+/** scope가 ITEM일 때의 side, existingReasonOptions가 판결 방식과 맞는지 확인한다. */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Constraint(validatedBy = ValidReasonScope.Validator.class)
+public @interface ValidReasonScope {
+
+    String message() default "판결 방식에 맞지 않습니다.";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
+
+    class Validator implements ConstraintValidator<ValidReasonScope, ReasonSuggestionRequest> {
+
+        private static final int BINARY_PER_SIDE = 3;
+        private static final int SCALE_TOTAL = 5;
+
+        @Override
+        public boolean isValid(ReasonSuggestionRequest request, ConstraintValidatorContext context) {
+            if (request.judgeType() == null || request.scope() != ReasonScope.ITEM) {
+                return true;
+            }
+            if (request.side() == null || !request.side().matches(request.judgeType())) {
+                return reject(context, "side");
+            }
+            var existing = request.existingReasonOptions();
+            if (existing.stream()
+                    .anyMatch(option -> option == null
+                            || (option.side() != null && !option.side().matches(request.judgeType())))) {
+                return reject(context, "existingReasonOptions");
+            }
+            Map<Side, Long> counts = existing.stream()
+                    .map(ReasonSuggestionRequest.ExistingReason::side)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.groupingBy(side -> side, Collectors.counting()));
+            boolean tooMany = counts.entrySet().stream().anyMatch(entry -> {
+                if (entry.getKey() == Side.COMMON) {
+                    return entry.getValue() > SCALE_TOTAL;
+                }
+                // 다시 만들 항목이 빠지므로 같은 쪽은 2개까지다.
+                int max = entry.getKey() == request.side() ? BINARY_PER_SIDE - 1 : BINARY_PER_SIDE;
+                return entry.getValue() > max;
+            });
+            return !tooMany || reject(context, "existingReasonOptions");
+        }
+
+        private static boolean reject(ConstraintValidatorContext context, String field) {
+            context.disableDefaultConstraintViolation();
+            context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate())
+                    .addPropertyNode(field)
+                    .addConstraintViolation();
+            return false;
+        }
+    }
+}
