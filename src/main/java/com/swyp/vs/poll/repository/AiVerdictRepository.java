@@ -2,6 +2,8 @@ package com.swyp.vs.poll.repository;
 
 import com.swyp.vs.poll.domain.AiVerdict;
 import java.time.Instant;
+import java.util.List;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -38,4 +40,37 @@ public interface AiVerdictRepository extends JpaRepository<AiVerdict, Long> {
               and v.attemptCount = :attempt
             """)
     int fail(long pollId, int attempt);
+
+    /** 오래된 순이다. 수동 시도는 사용자가 다시 누르는 흐름이라 제외한다. */
+    @Query("""
+            select v from AiVerdict v
+            where v.status = com.swyp.vs.poll.domain.AiVerdictStatus.PENDING
+              and v.manualAttempt = false and v.requestedAt <= :threshold
+            order by v.requestedAt
+            """)
+    List<AiVerdict> findStalled(Instant threshold, Limit limit);
+
+    /** 여러 인스턴스가 같은 행을 잡아도 한 곳만 1건을 갱신한다. */
+    @Modifying
+    @Query("""
+            update AiVerdict v set v.attemptCount = v.attemptCount + 1, v.requestedAt = :now
+            where v.pollId = :pollId
+              and v.status = com.swyp.vs.poll.domain.AiVerdictStatus.PENDING
+              and v.manualAttempt = false
+              and v.attemptCount = :attempt and v.attemptCount < 5
+              and v.requestedAt <= :threshold
+            """)
+    int claimStalled(long pollId, int attempt, Instant threshold, Instant now);
+
+    /** 5회를 다 쓰고도 멈춘 시도를 끝낸다. */
+    @Modifying
+    @Query("""
+            update AiVerdict v set v.status = com.swyp.vs.poll.domain.AiVerdictStatus.FAILED
+            where v.pollId = :pollId
+              and v.status = com.swyp.vs.poll.domain.AiVerdictStatus.PENDING
+              and v.manualAttempt = false
+              and v.attemptCount = :attempt and v.attemptCount >= 5
+              and v.requestedAt <= :threshold
+            """)
+    int failExhaustedStalled(long pollId, int attempt, Instant threshold);
 }

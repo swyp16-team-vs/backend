@@ -6,8 +6,12 @@ import com.swyp.vs.poll.domain.Poll;
 import com.swyp.vs.poll.repository.AiVerdictRepository;
 import com.swyp.vs.poll.repository.ReasonOptionRepository;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +44,25 @@ public class AiVerdictService {
     @Transactional
     void fail(VerdictJob job) {
         verdicts.fail(job.pollId(), job.attempt());
+    }
+
+    /** 마지막 요청 뒤 timeout이 지난 자동 시도 */
+    List<StalledVerdict> findStalled(Duration timeout, int limit) {
+        return verdicts.findStalled(clock.instant().minus(timeout), Limit.of(limit)).stream()
+                .map(verdict -> new StalledVerdict(verdict.getPollId(), verdict.getAttemptCount()))
+                .toList();
+    }
+
+    /** 선점하면 true. 5회를 다 쓴 시도는 FAILED로 끝내고 false. 다른 인스턴스가 먼저 잡았어도 false. */
+    @Transactional
+    boolean claimStalled(StalledVerdict stalled, Duration timeout) {
+        Instant now = clock.instant();
+        Instant threshold = now.minus(timeout);
+        if (verdicts.claimStalled(stalled.pollId(), stalled.attempt(), threshold, now) == 1) {
+            return true;
+        }
+        verdicts.failExhaustedStalled(stalled.pollId(), stalled.attempt(), threshold);
+        return false;
     }
 
     /** 판결 기록과 연결된 사연, 이유 선택지를 읽어 생성 작업에 필요한 값으로 묶는다. */

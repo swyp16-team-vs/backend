@@ -47,6 +47,10 @@ class AiCallServiceTest {
         AiMemberFixture.delete(jdbc);
     }
 
+    /**
+     * 잠금보다 먼저 일반 조회를 하면 REPEATABLE READ 스냅샷이 잠금 전에 고정되어, 잠금을 얻은 뒤에도 앞선 요청이 커밋한 기록을 세지 못하고 15회를 넘긴다.
+     * 동시성 : 잠금을 첫 조회로 두는 구조를 지키는 테스트다.
+     */
     @Test
     void 동시에_요청해도_하루_15회를_넘지_않는다() throws Exception {
         insertCalls(14, "READY", today());
