@@ -6,7 +6,4 @@ import java.util.Optional;
 public interface PollQuery {
 
     Optional<PollSummary> findBySlug(String slug);
-
-    // 내가 쓴 사연 개수
-    int countPublicPollsByAuthorId(long memberId);
 }

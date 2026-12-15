@@ -10,12 +10,10 @@ public final class AiMemberFixture {
     private AiMemberFixture() {}
 
     public static void create(JdbcTemplate jdbc) {
-        jdbc.update(
-                """
+        jdbc.update("""
                 insert into level (id, level_number, name, short_name, min_points)
                 values (?, 7, 'a', 'a', 9001)
-                """,
-                ID);
+                """, ID);
         jdbc.update("insert into device (id, visitor_cookie_digest) values (?, unhex(sha2('ai', 256)))", ID);
         jdbc.update(
                 "insert into member (id, kakao_subject, nickname, device_id, level_id, img_profile) values (?, 'ai', 'ai', ?, ?, 1)",

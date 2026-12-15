@@ -13,7 +13,6 @@ import com.swyp.vs.member.dto.response.MyPollCountResponse;
 import com.swyp.vs.member.repository.ConsentRepository;
 import com.swyp.vs.member.repository.LevelRepository;
 import com.swyp.vs.member.repository.MemberRepository;
-import com.swyp.vs.poll.PollQuery;
 import com.swyp.vs.reward.RewardQuery;
 import java.util.List;
 import java.util.Optional;
@@ -43,9 +42,6 @@ class MemberServiceTest {
 
     @Mock
     private RewardQuery rewards;
-
-    @Mock
-    private PollQuery polls;
 
     @Mock
     private Member member;
@@ -111,17 +107,18 @@ class MemberServiceTest {
 
     @Test
     void 내가_작성한_공개_사연_개수를_조회한다() {
-        given(polls.countPublicPollsByAuthorId(MEMBER_ID)).willReturn(3);
+        given(members.countPublicPollsByAuthorId(MEMBER_ID)).willReturn(3);
 
         MyPollCountResponse response = memberService.getMyPollCount(MEMBER_ID);
 
         assertThat(response.pollCount()).isEqualTo(3);
-        then(polls).should().countPublicPollsByAuthorId(MEMBER_ID);
+
+        then(members).should().countPublicPollsByAuthorId(MEMBER_ID);
     }
 
     @Test
     void 공개_사연이_없으면_0을_반환한다() {
-        given(polls.countPublicPollsByAuthorId(MEMBER_ID)).willReturn(0);
+        given(members.countPublicPollsByAuthorId(MEMBER_ID)).willReturn(0);
 
         MyPollCountResponse response = memberService.getMyPollCount(MEMBER_ID);
 
