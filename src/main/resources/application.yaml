@@ -54,4 +54,10 @@ openai:
   api-key: "${OPENAI_API_KEY:}"
   model: "${OPENAI_MODEL:}"
   base-url: "https://api.openai.com"
+  connect-timeout: PT3S
   timeout: PT10S
+
+vs:
+  ai:
+    daily-limit: 15
+    daily-failure-limit: 10

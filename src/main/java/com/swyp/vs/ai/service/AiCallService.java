@@ -1,5 +1,6 @@
 package com.swyp.vs.ai.service;
 
+import com.swyp.vs.ai.config.AiLimitProperties;
 import com.swyp.vs.ai.domain.AiCall;
 import com.swyp.vs.ai.domain.AiCallStatus;
 import com.swyp.vs.ai.domain.AiCallType;
@@ -25,13 +26,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AiCallService {
 
-    private static final int DAILY_LIMIT = 15;
-    private static final int DAILY_FAILURE_LIMIT = 10;
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private final AiCallRepository calls;
     private final MemberQuery members;
     private final Clock clock;
+    private final AiLimitProperties limits;
 
     /**
      * 회원 행을 잠그고 오늘(KST) 기록을 센 뒤 PENDING 기록을 남긴다.
@@ -47,12 +47,13 @@ public class AiCallService {
         Instant now = clock.instant();
         Instant today = startOfToday(now);
         long used = count(memberId, today, List.of(AiCallStatus.PENDING, AiCallStatus.READY));
-        long failed = count(memberId, today, List.of(AiCallStatus.FAILED));
-        if (used >= DAILY_LIMIT || failed >= DAILY_FAILURE_LIMIT) {
+        // 진행 중인 호출도 실패할 수 있으므로 실패 상한에는 PENDING을 함께 센다.
+        long failureBudgetUsed = count(memberId, today, List.of(AiCallStatus.FAILED, AiCallStatus.PENDING));
+        if (used >= limits.dailyLimit() || failureBudgetUsed >= limits.dailyFailureLimit()) {
             throw new BusinessException(AiErrorCode.AI_DAILY_LIMIT_EXCEEDED);
         }
         AiCall call = calls.save(AiCall.pendingReason(memberId, inputHash, now));
-        return new ReasonCallSlot(call.getId(), (int) (DAILY_LIMIT - used - 1));
+        return new ReasonCallSlot(call.getId(), (int) (limits.dailyLimit() - used - 1));
     }
 
     @Transactional
@@ -75,7 +76,7 @@ public class AiCallService {
 
     public int remainingToday(long memberId) {
         long used = count(memberId, startOfToday(clock.instant()), List.of(AiCallStatus.PENDING, AiCallStatus.READY));
-        return (int) Math.max(0, DAILY_LIMIT - used);
+        return (int) Math.max(0, limits.dailyLimit() - used);
     }
 
     private static Instant startOfToday(Instant now) {
@@ -83,7 +84,6 @@ public class AiCallService {
     }
 
     private long count(long memberId, Instant from, List<AiCallStatus> statuses) {
-        return calls.countByMemberIdAndTypeAndStatusInAndRequestedAtGreaterThanEqual(
-                memberId, AiCallType.REASON, statuses, from);
+        return calls.countSince(memberId, AiCallType.REASON, statuses, from);
     }
 }

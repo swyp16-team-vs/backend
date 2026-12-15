@@ -172,6 +172,7 @@ class AiVerdictRetryServiceTest {
         jdbc.update("update ai_verdict set attempt_count = 4 where poll_id = ?", pollId);
 
         assertThat(service.retry(AUTHOR, slug).remainingRetries()).isZero();
+        awaitStatus("READY");
     }
 
     @Test

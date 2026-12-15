@@ -45,6 +45,9 @@ class AiVerdictRecoveryTest {
     private AiVerdictRecovery recovery;
 
     @Autowired
+    private AiVerdictGenerator generator;
+
+    @Autowired
     private PollRepository polls;
 
     @Autowired
@@ -89,12 +92,32 @@ class AiVerdictRecoveryTest {
     }
 
     @Test
-    void 수동_시도는_재처리하지_않는다() {
+    void 멈춘_수동_시도는_다시_부르지_않고_FAILED로_끝낸다() {
         createVerdict(2, true, 5);
 
         recovery.recoverStalled();
 
+        // 시도 횟수는 그대로라 남은 횟수가 있으면 사용자가 다시 요청할 수 있다.
+        assertThat(row()).containsEntry("status", "FAILED").containsEntry("attempt_count", 2);
+        verify(client, never()).generateJson(any());
+    }
+
+    @Test
+    void 방금_요청한_수동_시도는_유지한다() {
+        createVerdict(2, true, 0);
+
+        recovery.recoverStalled();
+
         assertThat(row()).containsEntry("status", "PENDING");
+    }
+
+    @Test
+    void 선점한_뒤_다른_시도가_시작됐으면_이전_작업은_생성하지_않는다() {
+        createVerdict(3, false, 0);
+
+        generator.generate(pollId, 2);
+
+        assertThat(row()).containsEntry("status", "PENDING").containsEntry("attempt_count", 3);
         verify(client, never()).generateJson(any());
     }
 

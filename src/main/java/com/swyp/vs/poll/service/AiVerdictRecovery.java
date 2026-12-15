@@ -22,13 +22,17 @@ public class AiVerdictRecovery {
 
     @Scheduled(fixedDelayString = "${vs.ai.verdict-recovery-delay:PT30S}")
     public void recoverStalled() {
+        int failedManual = verdicts.failStalledManual(STALLED_AFTER);
+        if (failedManual > 0) {
+            log.warn("failed stalled manual ai verdicts: count={}", failedManual);
+        }
         for (StalledVerdict stalled : verdicts.findStalled(STALLED_AFTER, BATCH_SIZE)) {
             if (verdicts.claimStalled(stalled, STALLED_AFTER)) {
                 log.warn(
                         "recovering stalled ai verdict: pollId={}, attempt={}",
                         stalled.pollId(),
                         stalled.attempt() + 1);
-                generator.generate(stalled.pollId());
+                generator.generate(stalled.pollId(), stalled.attempt() + 1);
             }
         }
     }
