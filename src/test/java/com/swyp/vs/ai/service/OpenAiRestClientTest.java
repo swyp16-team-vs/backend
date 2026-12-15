@@ -59,7 +59,7 @@ class OpenAiRestClientTest {
 
     @Test
     void 개인정보를_가려_보내고_출력_텍스트를_돌려준다() {
-        String result = client("key").generateJson(PROMPT);
+        String result = client("key", Duration.ofSeconds(5)).generateJson(PROMPT);
 
         assertThat(result).isEqualTo("{\"ok\":true}");
         assertThat(requestBody.get())
@@ -87,9 +87,9 @@ class OpenAiRestClientTest {
 
     @Test
     void 시간_초과는_재시도_대상이다() {
-        delayMillis = 1_000;
+        delayMillis = 2_000;
 
-        assertThat(failure("key").isRetryable()).isTrue();
+        assertThat(failure("key", Duration.ofMillis(300)).isRetryable()).isTrue();
     }
 
     @Test
@@ -106,11 +106,17 @@ class OpenAiRestClientTest {
     }
 
     private AiCallException failure(String apiKey) {
-        return catchThrowableOfType(AiCallException.class, () -> client(apiKey).generateJson(PROMPT));
+        // 정상 경로의 첫 호출이 느린 환경에서도 시간 초과로 오인하지 않도록 넉넉히 둔다.
+        return failure(apiKey, Duration.ofSeconds(5));
     }
 
-    private OpenAiRestClient client(String apiKey) {
+    private AiCallException failure(String apiKey, Duration timeout) {
+        return catchThrowableOfType(
+                AiCallException.class, () -> client(apiKey, timeout).generateJson(PROMPT));
+    }
+
+    private OpenAiRestClient client(String apiKey, Duration timeout) {
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
-        return new OpenAiRestClient(new OpenAiProperties(apiKey, "test-model", baseUrl, Duration.ofMillis(500)));
+        return new OpenAiRestClient(new OpenAiProperties(apiKey, "test-model", baseUrl, timeout));
     }
 }
