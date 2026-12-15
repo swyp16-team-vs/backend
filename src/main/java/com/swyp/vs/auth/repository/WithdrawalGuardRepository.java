@@ -30,9 +30,7 @@ public interface WithdrawalGuardRepository extends Repository<WithdrawalGuard, L
      * 회원 행의 잠금을 획득한 뒤 현재 탈퇴 기록을 조회한다.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query(
-        "select guard from WithdrawalGuard guard " +
-        "where guard.memberId = :memberId")
+    @Query("select guard from WithdrawalGuard guard " + "where guard.memberId = :memberId")
     Optional<WithdrawalGuard> findByMemberIdForUpdate(@Param("memberId") long memberId);
 
     /**

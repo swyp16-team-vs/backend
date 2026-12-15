@@ -18,14 +18,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.scheduling.TaskScheduler;
 
-//삭제 정책에 따라 db 값들이 delete cascade, set null 이 되는지 검사
-//탈퇴 과정에서 중간 실패 시 전체 롤백이 되는가.. 등등을 검사
+// 삭제 정책에 따라 db 값들이 delete cascade, set null 이 되는지 검사
+// 탈퇴 과정에서 중간 실패 시 전체 롤백이 되는가.. 등등을 검사
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = "auth.kakao.withdrawal-digest-secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -305,8 +305,7 @@ class WithdrawalMysqlTest {
         // given
         long id = prepare();
 
-        String token = tx.execute(
-            status -> tokens.issueInitial(id, 1L, Instant.now()));
+        String token = tx.execute(status -> tokens.issueInitial(id, 1L, Instant.now()));
 
         // Refresh Token 폐기 시 DB 오류가 발생하도록 설정한다.
         db.execute("""
@@ -317,8 +316,7 @@ class WithdrawalMysqlTest {
 
         // when
         try {
-            assertThatThrownBy(() -> service.requestWithdrawal(id))
-                .isInstanceOf(RuntimeException.class);
+            assertThatThrownBy(() -> service.requestWithdrawal(id)).isInstanceOf(RuntimeException.class);
 
         } finally {
             db.execute("""
@@ -339,24 +337,21 @@ class WithdrawalMysqlTest {
                     SELECT COUNT(*)
                     FROM withdrawal_guard
                     WHERE member_id = ?
-                    """, Integer.class, id))
-            .isZero();
+                    """, Integer.class, id)).isZero();
 
         // 공개 사연의 상태가 유지되어야 한다.
         assertThat(db.queryForObject("""
                     SELECT visibility
                     FROM poll
                     WHERE id = 1
-                    """, String.class))
-            .isEqualTo("PUBLIC");
+                    """, String.class)).isEqualTo("PUBLIC");
 
         // 검수 중인 사연의 상태도 유지되어야 한다.
         assertThat(db.queryForObject("""
                     SELECT visibility
                     FROM poll
                     WHERE id = 3
-                    """, String.class))
-            .isEqualTo("PENDING");
+                    """, String.class)).isEqualTo("PENDING");
 
         // Refresh Token은 폐기되지 않아야 한다.
         assertThat(db.queryForObject("""
@@ -364,12 +359,10 @@ class WithdrawalMysqlTest {
                     FROM refresh_token
                     WHERE member_id = ?
                       AND revoked_at IS NULL
-                    """, Integer.class, id))
-            .isOne();
+                    """, Integer.class, id)).isOne();
 
         // 기존 Refresh Token으로 재발급할 수 있어야 한다.
-        assertThat(tokens.rotate(token))
-            .isInstanceOf(RefreshTokenService.Rotation.class);
+        assertThat(tokens.rotate(token)).isInstanceOf(RefreshTokenService.Rotation.class);
 
         // 접수에 실패했으므로 카카오 연결 해제는 호출하지 않는다.
         verifyNoInteractions(kakao);
@@ -386,19 +379,16 @@ class WithdrawalMysqlTest {
         // given
         long id = prepare();
 
-        String token = tx.execute(
-            status -> tokens.issueInitial(id, 1L, Instant.now()));
+        String token = tx.execute(status -> tokens.issueInitial(id, 1L, Instant.now()));
 
         service.requestWithdrawal(id);
 
-        doThrow(new IllegalStateException("카카오 연결 해제 실패"))
-            .when(kakao)
-            .unlink("123");
+        doThrow(new IllegalStateException("카카오 연결 해제 실패")).when(kakao).unlink("123");
 
         // when
         assertThatThrownBy(() -> processor.process(id))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("카카오 연결 해제 실패");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("카카오 연결 해제 실패");
 
         // then
         verify(kakao).unlink("123");
@@ -410,8 +400,7 @@ class WithdrawalMysqlTest {
         assertThat(service.isWithdrawalRequested(id)).isTrue();
 
         // 기존 Refresh Token을 사용할 수 없어야 한다.
-        assertThat(tokens.rotate(token))
-            .isEqualTo(RefreshTokenService.RotationFailure.INVALID);
+        assertThat(tokens.rotate(token)).isEqualTo(RefreshTokenService.RotationFailure.INVALID);
 
         // 공개 및 검수 중 사연은 숨김 상태여야 한다.
         assertThat(db.queryForObject("""
@@ -420,24 +409,21 @@ class WithdrawalMysqlTest {
                     WHERE author_id = ?
                       AND visibility = 'HIDDEN'
                       AND deleted_at IS NULL
-                    """, Integer.class, id))
-            .isEqualTo(2);
+                    """, Integer.class, id)).isEqualTo(2);
 
         // 포인트 내역은 아직 회원과 연결되어 있어야 한다.
         assertThat(db.queryForObject("""
                     SELECT COUNT(*)
                     FROM `point`
                     WHERE member_id = ?
-                    """, Integer.class, id))
-            .isOne();
+                    """, Integer.class, id)).isOne();
 
         // 획득 뱃지도 유지되어야 한다.
         assertThat(db.queryForObject("""
                     SELECT COUNT(*)
                     FROM member_badge
                     WHERE member_id = ?
-                    """, Integer.class, id))
-            .isOne();
+                    """, Integer.class, id)).isOne();
 
         // 재시도 가능한 상태로 저장되어야 한다.
         assertThat(db.queryForObject("""
@@ -449,8 +435,7 @@ class WithdrawalMysqlTest {
                       AND completed_at IS NULL
                       AND retry_count = 1
                       AND next_retry_at IS NOT NULL
-                    """, Integer.class, id))
-            .isOne();
+                    """, Integer.class, id)).isOne();
     }
 
     /**
@@ -484,8 +469,7 @@ class WithdrawalMysqlTest {
 
         // when
         try {
-            assertThatThrownBy(() -> processor.process(id))
-                .isInstanceOf(RuntimeException.class);
+            assertThatThrownBy(() -> processor.process(id)).isInstanceOf(RuntimeException.class);
 
         } finally {
             db.execute("DROP TABLE withdrawal_delete_block");
@@ -506,8 +490,7 @@ class WithdrawalMysqlTest {
                     WHERE author_id = ?
                       AND visibility = 'HIDDEN'
                       AND deleted_at IS NULL
-                    """, Integer.class, id))
-            .isEqualTo(2);
+                    """, Integer.class, id)).isEqualTo(2);
 
         // 카카오 연결 해제 확인 기록은 유지되어야 한다.
         assertThat(db.queryForObject("""
@@ -518,8 +501,7 @@ class WithdrawalMysqlTest {
                       AND completed_at IS NULL
                       AND retry_count = 1
                       AND next_retry_at IS NOT NULL
-                    """, Integer.class, id))
-            .isOne();
+                    """, Integer.class, id)).isOne();
 
         // 재시도 예정 시각을 과거로 변경한다.
         db.update("""
@@ -545,8 +527,7 @@ class WithdrawalMysqlTest {
                       AND unlinked_at IS NOT NULL
                       AND completed_at IS NOT NULL
                       AND next_retry_at IS NULL
-                    """, Integer.class))
-            .isOne();
+                    """, Integer.class)).isOne();
     }
 
     /**
@@ -563,13 +544,13 @@ class WithdrawalMysqlTest {
 
         // 최초 호출은 실패하고 두 번째 호출은 성공한다.
         doThrow(new IllegalStateException("카카오 연결 해제 실패"))
-            .doNothing()
-            .when(kakao)
-            .unlink("123");
+                .doNothing()
+                .when(kakao)
+                .unlink("123");
 
         assertThatThrownBy(() -> processor.process(id))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("카카오 연결 해제 실패");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("카카오 연결 해제 실패");
 
         // 최초 처리 실패 상태 확인
         assertThat(members.existsById(id)).isTrue();
@@ -614,16 +595,14 @@ class WithdrawalMysqlTest {
                     WHERE id IN (1, 3)
                       AND visibility = 'DELETED'
                       AND deleted_at IS NOT NULL
-                    """, Integer.class))
-            .isEqualTo(2);
+                    """, Integer.class)).isEqualTo(2);
 
         // 타인의 사연은 유지되어야 한다.
         assertThat(db.queryForObject("""
                     SELECT visibility
                     FROM poll
                     WHERE id = 2
-                    """, String.class))
-            .isEqualTo("PUBLIC");
+                    """, String.class)).isEqualTo("PUBLIC");
 
         // 타인의 사연에 남긴 투표는 회원 연결만 해제한다.
         assertThat(db.queryForObject("""
@@ -631,16 +610,14 @@ class WithdrawalMysqlTest {
                     FROM vote
                     WHERE id = 2
                       AND member_id IS NULL
-                    """, Integer.class))
-            .isOne();
+                    """, Integer.class)).isOne();
 
         // 타인의 사연에 남긴 기타 의견은 삭제한다.
         assertThat(db.queryForObject("""
                     SELECT COUNT(*)
                     FROM other_opinion
                     WHERE vote_id = 2
-                    """, Integer.class))
-            .isZero();
+                    """, Integer.class)).isZero();
 
         // 포인트 기록은 집계용으로 유지한다.
         assertThat(db.queryForObject("""
@@ -649,16 +626,14 @@ class WithdrawalMysqlTest {
                     WHERE member_id IS NULL
                       AND source_event_id = 1
                       AND delta = 10
-                    """, Integer.class))
-            .isOne();
+                    """, Integer.class)).isOne();
 
         // 획득 뱃지는 삭제한다.
         assertThat(db.queryForObject("""
                     SELECT COUNT(*)
                     FROM member_badge
                     WHERE member_id = ?
-                    """, Integer.class, id))
-            .isZero();
+                    """, Integer.class, id)).isZero();
 
         // 탈퇴 완료 상태 확인
         assertThat(db.queryForObject("""
@@ -668,8 +643,7 @@ class WithdrawalMysqlTest {
                       AND unlinked_at IS NOT NULL
                       AND completed_at IS NOT NULL
                       AND next_retry_at IS NULL
-                    """, Integer.class))
-            .isOne();
+                    """, Integer.class)).isOne();
 
         // 완료된 탈퇴는 다시 처리하지 않는다.
         processor.retry();

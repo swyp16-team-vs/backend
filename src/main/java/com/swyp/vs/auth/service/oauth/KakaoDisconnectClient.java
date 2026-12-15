@@ -1,12 +1,12 @@
 package com.swyp.vs.auth.service.oauth;
 
+import com.swyp.vs.auth.config.KakaoAuthProperties;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
-import com.swyp.vs.auth.config.KakaoAuthProperties;
 
 @Component
 public class KakaoDisconnectClient { // 카카오 연결 해제 외부 API 를 담당
@@ -27,9 +27,7 @@ public class KakaoDisconnectClient { // 카카오 연결 해제 외부 API 를 �
         factory.setConnectTimeout(1500);
         factory.setReadTimeout(2500);
 
-        client = RestClient.builder()
-            .requestFactory(factory)
-            .build();
+        client = RestClient.builder().requestFactory(factory).build();
     }
 
     record Result(Long id, Integer code) {}

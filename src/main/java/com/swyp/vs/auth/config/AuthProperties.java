@@ -12,20 +12,13 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "auth")
 public record AuthProperties(
+        @NotNull(message = "AUTH_FRONTEND_ORIGIN은 필수입니다.") URI frontendOrigin,
 
-    @NotNull(message = "AUTH_FRONTEND_ORIGIN은 필수입니다.")
-    URI frontendOrigin,
+        @NotNull(message = "AUTH_SIGNUP_TTL은 필수입니다.") Duration signupTtl,
 
-    @NotNull(message = "AUTH_SIGNUP_TTL은 필수입니다.")
-    Duration signupTtl,
+        @NotNull(message = "AUTH_REFRESH_TTL은 필수입니다.") Duration refreshTtl,
 
-    @NotNull(message = "AUTH_REFRESH_TTL은 필수입니다.")
-    Duration refreshTtl,
-
-    @Valid
-    @NotNull(message = "약관 버전 설정은 필수입니다.")
-    AgreementVersions agreements
-) {
+        @Valid @NotNull(message = "약관 버전 설정은 필수입니다.") AgreementVersions agreements) {
 
     /**
      * 프론트엔드 Origin은 HTTP 또는 HTTPS 형식이어야 한다.
@@ -40,15 +33,14 @@ public record AuthProperties(
 
         String scheme = frontendOrigin.getScheme();
 
-        return ("http".equalsIgnoreCase(scheme)
-            || "https".equalsIgnoreCase(scheme))
-            && frontendOrigin.getHost() != null
-            && frontendOrigin.getRawPath().isEmpty()
-            && frontendOrigin.getRawQuery() == null
-            && frontendOrigin.getRawFragment() == null
-            && frontendOrigin.getRawUserInfo() == null
-            && frontendOrigin.getPort() != 0
-            && frontendOrigin.getPort() <= 65535;
+        return ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                && frontendOrigin.getHost() != null
+                && frontendOrigin.getRawPath().isEmpty()
+                && frontendOrigin.getRawQuery() == null
+                && frontendOrigin.getRawFragment() == null
+                && frontendOrigin.getRawUserInfo() == null
+                && frontendOrigin.getPort() != 0
+                && frontendOrigin.getPort() <= 65535;
     }
 
     /**
@@ -73,14 +65,12 @@ public record AuthProperties(
      * 회원가입 시 검증할 필수 약관 버전
      */
     public record AgreementVersions(
+            @NotBlank(message = "AUTH_MINIMUM_AGE_VERSION은 필수입니다.")
+            String minimumAge,
 
-        @NotBlank(message = "AUTH_MINIMUM_AGE_VERSION은 필수입니다.")
-        String minimumAge,
+            @NotBlank(message = "AUTH_TERMS_VERSION은 필수입니다.")
+            String terms,
 
-        @NotBlank(message = "AUTH_TERMS_VERSION은 필수입니다.")
-        String terms,
-
-        @NotBlank(message = "AUTH_PRIVACY_VERSION은 필수입니다.")
-        String privacy
-    ) {}
+            @NotBlank(message = "AUTH_PRIVACY_VERSION은 필수입니다.")
+            String privacy) {}
 }

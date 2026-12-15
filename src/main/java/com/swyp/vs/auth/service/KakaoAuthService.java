@@ -139,8 +139,7 @@ public class KakaoAuthService {
         String subject = kakao.exchangeCodeForSubject(code);
 
         // 웹훅으로 연결 해제가 확인된 기존 회원의 정리를 완료한다.
-        members.findByKakaoSubject(subject)
-            .ifPresent(account -> processor.finishConfirmed(account.id()));
+        members.findByKakaoSubject(subject).ifPresent(account -> processor.finishConfirmed(account.id()));
 
         // 신규 사용자는 가입 화면으로 보내고
         // 기존 회원은 로그인 처리한다.

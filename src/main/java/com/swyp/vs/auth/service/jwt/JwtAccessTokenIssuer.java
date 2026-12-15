@@ -44,13 +44,11 @@ public class JwtAccessTokenIssuer {
             Clock clock) {
 
         if (issuer == null || issuer.isBlank()) {
-            throw new IllegalArgumentException(
-                "JWT_ISSUER는 필수입니다.");
+            throw new IllegalArgumentException("JWT_ISSUER는 필수입니다.");
         }
 
         if (secret == null || secret.isBlank()) {
-            throw new IllegalArgumentException(
-                "JWT_SECRET은 필수입니다.");
+            throw new IllegalArgumentException("JWT_SECRET은 필수입니다.");
         }
 
         byte[] key;
@@ -59,18 +57,15 @@ public class JwtAccessTokenIssuer {
             key = Base64.getDecoder().decode(secret);
 
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(
-                "JWT_SECRET은 Base64 형식이어야 합니다.");
+            throw new IllegalArgumentException("JWT_SECRET은 Base64 형식이어야 합니다.");
         }
 
         if (key.length < 32) {
-            throw new IllegalArgumentException(
-                "JWT_SECRET은 Base64 디코딩 후 최소 32바이트여야 합니다.");
+            throw new IllegalArgumentException("JWT_SECRET은 Base64 디코딩 후 최소 32바이트여야 합니다.");
         }
 
         if (accessTtl == null || !accessTtl.isPositive()) {
-            throw new IllegalArgumentException(
-                "JWT_ACCESS_TTL은 0보다 커야 합니다.");
+            throw new IllegalArgumentException("JWT_ACCESS_TTL은 0보다 커야 합니다.");
         }
 
         this.issuer = issuer;
@@ -90,8 +85,6 @@ public class JwtAccessTokenIssuer {
 
         // JWT 발급자 검증
         var issuerValidator = new JwtIssuerValidator(issuer);
-
-
 
         // 토큰 만료 오류를 별도로 구분한다.
         OAuth2TokenValidator<Jwt> validator = jwt -> {

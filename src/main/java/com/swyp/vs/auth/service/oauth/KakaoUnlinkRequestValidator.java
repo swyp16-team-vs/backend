@@ -1,12 +1,12 @@
 package com.swyp.vs.auth.service.oauth;
 
+import com.swyp.vs.auth.config.KakaoAuthProperties;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Set;
 import java.util.regex.Pattern;
-import org.springframework.stereotype.Component;
-import com.swyp.vs.auth.config.KakaoAuthProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 @Component
 public class KakaoUnlinkRequestValidator {
@@ -31,16 +31,13 @@ public class KakaoUnlinkRequestValidator {
     /**
      * 앱 ID와 어드민 키를 이용해 웹훅 검증 정보를 구성한다.
      */
-    public KakaoUnlinkRequestValidator(
-        String appId,
-        String primaryAdminKey) {
+    public KakaoUnlinkRequestValidator(String appId, String primaryAdminKey) {
 
         this.expectedAppId = appId;
 
         this.expectedAuthorization = primaryAdminKey.isBlank()
-            ? new byte[0]
-            : (AUTH_PREFIX + primaryAdminKey)
-            .getBytes(StandardCharsets.UTF_8);
+                ? new byte[0]
+                : (AUTH_PREFIX + primaryAdminKey).getBytes(StandardCharsets.UTF_8);
     }
 
     /**

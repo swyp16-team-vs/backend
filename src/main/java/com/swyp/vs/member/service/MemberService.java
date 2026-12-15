@@ -103,8 +103,7 @@ public class MemberService implements MemberQuery {
     @Override
     public Optional<String> findWithdrawalSubject(long memberId) {
 
-        return members.findById(memberId)
-            .map(Member::getKakaoSubject);
+        return members.findById(memberId).map(Member::getKakaoSubject);
     }
 
     /**

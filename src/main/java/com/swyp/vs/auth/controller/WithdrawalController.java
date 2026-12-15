@@ -23,8 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class WithdrawalController {
 
-    private static final Logger log =
-        LoggerFactory.getLogger(WithdrawalController.class);
+    private static final Logger log = LoggerFactory.getLogger(WithdrawalController.class);
 
     private final WithdrawalService withdrawals;
     private final WithdrawalProcessor processor;
@@ -38,8 +37,8 @@ public class WithdrawalController {
      */
     @DeleteMapping("/api/v1/members/me")
     public ResponseEntity<Void> withdraw(
-        @LoginUser(requireOrigin = true) AuthenticatedMember member,
-        @RequestBody(required = false) Confirmation body) {
+            @LoginUser(requireOrigin = true) AuthenticatedMember member,
+            @RequestBody(required = false) Confirmation body) {
 
         // 탈퇴 확인 문구 검증
         if (body == null || !"탈퇴".equals(body.confirmation())) {
@@ -79,10 +78,10 @@ public class WithdrawalController {
      */
     private ResponseEntity<Void> withdrawalResponse(HttpStatus status) {
         return ResponseEntity.status(status)
-            .header(
-                HttpHeaders.SET_COOKIE,
-                cookie("refresh_token", "", "/api/v1/auth", Duration.ZERO),
-                cookie("kakao_signup", "", "/", Duration.ZERO))
-            .build();
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        cookie("refresh_token", "", "/api/v1/auth", Duration.ZERO),
+                        cookie("kakao_signup", "", "/", Duration.ZERO))
+                .build();
     }
 }

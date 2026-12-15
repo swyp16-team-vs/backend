@@ -19,21 +19,17 @@ import org.junit.jupiter.api.Test;
 
 class MysqlUnlinkInboxTest {
 
-    private static final Instant NOW =
-        Instant.parse("2026-12-15T00:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-12-15T00:00:00Z");
 
     private static final String SUBJECT = "123";
 
     private static final long MEMBER_ID = 1L;
 
-    private final WithdrawalService withdrawals =
-        mock(WithdrawalService.class);
+    private final WithdrawalService withdrawals = mock(WithdrawalService.class);
 
-    private final WithdrawalProcessor processor =
-        mock(WithdrawalProcessor.class);
+    private final WithdrawalProcessor processor = mock(WithdrawalProcessor.class);
 
-    private final Clock clock =
-        Clock.fixed(NOW, ZoneOffset.UTC);
+    private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private MysqlUnlinkInbox inbox;
 
@@ -42,18 +38,11 @@ class MysqlUnlinkInboxTest {
     @BeforeEach
     void setUp() {
 
-        inbox = new MysqlUnlinkInbox(
-            withdrawals,
-            processor,
-            clock);
+        inbox = new MysqlUnlinkInbox(withdrawals, processor, clock);
 
-        var validator = new KakaoUnlinkRequestValidator(
-            "10",
-            "test-key");
+        var validator = new KakaoUnlinkRequestValidator("10", "test-key");
 
-        controller = new KakaoUnlinkWebhookController(
-            validator,
-            inbox);
+        controller = new KakaoUnlinkWebhookController(validator, inbox);
     }
 
     @AfterEach
@@ -69,8 +58,7 @@ class MysqlUnlinkInboxTest {
     void 웹훅을_접수하면_회원_정리를_진행한다() {
 
         // given
-        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW))
-            .thenReturn(Optional.of(MEMBER_ID));
+        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW)).thenReturn(Optional.of(MEMBER_ID));
 
         // when
         inbox.receive(SUBJECT);
@@ -81,11 +69,9 @@ class MysqlUnlinkInboxTest {
         // then
         var order = inOrder(withdrawals, processor);
 
-        order.verify(withdrawals)
-            .acceptKakaoUnlink(SUBJECT, NOW);
+        order.verify(withdrawals).acceptKakaoUnlink(SUBJECT, NOW);
 
-        order.verify(processor)
-            .finishConfirmed(MEMBER_ID);
+        order.verify(processor).finishConfirmed(MEMBER_ID);
     }
 
     /**
@@ -96,8 +82,7 @@ class MysqlUnlinkInboxTest {
     void 기존_회원이_없으면_회원_정리를_실행하지_않는다() {
 
         // given
-        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW))
-            .thenReturn(Optional.empty());
+        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW)).thenReturn(Optional.empty());
 
         // when
         inbox.receive(SUBJECT);
@@ -105,8 +90,7 @@ class MysqlUnlinkInboxTest {
         inbox.close();
 
         // then
-        verify(withdrawals)
-            .acceptKakaoUnlink(SUBJECT, NOW);
+        verify(withdrawals).acceptKakaoUnlink(SUBJECT, NOW);
 
         verifyNoInteractions(processor);
     }
@@ -119,24 +103,17 @@ class MysqlUnlinkInboxTest {
     void DB_접수에_실패해도_200을_반환한다() {
 
         // given
-        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW))
-            .thenThrow(new IllegalStateException("DB 접수 실패"));
+        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW)).thenThrow(new IllegalStateException("DB 접수 실패"));
 
         // when
-        var response = controller.unlink(
-            "KakaoAK test-key",
-            "10",
-            SUBJECT,
-            "UNLINK_FROM_APPS");
+        var response = controller.unlink("KakaoAK test-key", "10", SUBJECT, "UNLINK_FROM_APPS");
 
         // then
-        assertThat(response.getStatusCode().value())
-            .isEqualTo(200);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
 
         assertThat(response.getBody()).isNull();
 
-        verify(withdrawals)
-            .acceptKakaoUnlink(SUBJECT, NOW);
+        verify(withdrawals).acceptKakaoUnlink(SUBJECT, NOW);
 
         verifyNoInteractions(processor);
     }
@@ -149,31 +126,21 @@ class MysqlUnlinkInboxTest {
     void 회원_정리에_실패해도_200을_반환한다() {
 
         // given
-        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW))
-            .thenReturn(Optional.of(MEMBER_ID));
+        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW)).thenReturn(Optional.of(MEMBER_ID));
 
-        doThrow(new IllegalStateException("회원 정리 실패"))
-            .when(processor)
-            .finishConfirmed(MEMBER_ID);
+        doThrow(new IllegalStateException("회원 정리 실패")).when(processor).finishConfirmed(MEMBER_ID);
 
         // when
-        var response = controller.unlink(
-            "KakaoAK test-key",
-            "10",
-            SUBJECT,
-            "UNLINK_FROM_APPS");
+        var response = controller.unlink("KakaoAK test-key", "10", SUBJECT, "UNLINK_FROM_APPS");
 
         inbox.close();
 
         // then
-        assertThat(response.getStatusCode().value())
-            .isEqualTo(200);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
 
-        verify(withdrawals)
-            .acceptKakaoUnlink(SUBJECT, NOW);
+        verify(withdrawals).acceptKakaoUnlink(SUBJECT, NOW);
 
-        verify(processor)
-            .finishConfirmed(MEMBER_ID);
+        verify(processor).finishConfirmed(MEMBER_ID);
     }
 
     /**
@@ -184,15 +151,10 @@ class MysqlUnlinkInboxTest {
     void 잘못된_어드민_키는_처리하지_않는다() {
 
         // when
-        var response = controller.unlink(
-            "invalid",
-            "10",
-            SUBJECT,
-            "UNLINK_FROM_APPS");
+        var response = controller.unlink("invalid", "10", SUBJECT, "UNLINK_FROM_APPS");
 
         // then
-        assertThat(response.getStatusCode().value())
-            .isEqualTo(200);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
 
         verifyNoInteractions(withdrawals, processor);
     }
@@ -204,15 +166,10 @@ class MysqlUnlinkInboxTest {
     void 앱_ID가_일치하지_않으면_처리하지_않는다() {
 
         // when
-        var response = controller.unlink(
-            "KakaoAK test-key",
-            "999",
-            SUBJECT,
-            "UNLINK_FROM_APPS");
+        var response = controller.unlink("KakaoAK test-key", "999", SUBJECT, "UNLINK_FROM_APPS");
 
         // then
-        assertThat(response.getStatusCode().value())
-            .isEqualTo(200);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
 
         verifyNoInteractions(withdrawals, processor);
     }
@@ -227,28 +184,20 @@ class MysqlUnlinkInboxTest {
         // given
         var release = new CountDownLatch(1);
 
-        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW))
-            .thenAnswer(invocation -> {
+        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW)).thenAnswer(invocation -> {
+            if (!release.await(6, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("테스트 대기 시간 초과");
+            }
 
-                if (!release.await(6, TimeUnit.SECONDS)) {
-                    throw new IllegalStateException("테스트 대기 시간 초과");
-                }
-
-                return Optional.of(MEMBER_ID);
-            });
+            return Optional.of(MEMBER_ID);
+        });
 
         try {
             // when & then
             assertTimeout(Duration.ofSeconds(3), () -> {
+                var response = controller.unlink("KakaoAK test-key", "10", SUBJECT, "UNLINK_FROM_APPS");
 
-                var response = controller.unlink(
-                    "KakaoAK test-key",
-                    "10",
-                    SUBJECT,
-                    "UNLINK_FROM_APPS");
-
-                assertThat(response.getStatusCode().value())
-                    .isEqualTo(200);
+                assertThat(response.getStatusCode().value()).isEqualTo(200);
             });
 
             // DB 접수가 끝나기 전에는 회원을 정리하지 않는다.
@@ -262,11 +211,9 @@ class MysqlUnlinkInboxTest {
         }
 
         // 응답 이후에도 접수 작업은 계속 진행되어야 한다.
-        verify(withdrawals)
-            .acceptKakaoUnlink(SUBJECT, NOW);
+        verify(withdrawals).acceptKakaoUnlink(SUBJECT, NOW);
 
-        verify(processor)
-            .finishConfirmed(MEMBER_ID);
+        verify(processor).finishConfirmed(MEMBER_ID);
     }
 
     /**
@@ -278,31 +225,24 @@ class MysqlUnlinkInboxTest {
         // given
         var release = new CountDownLatch(1);
 
-        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW))
-            .thenReturn(Optional.of(MEMBER_ID));
+        when(withdrawals.acceptKakaoUnlink(SUBJECT, NOW)).thenReturn(Optional.of(MEMBER_ID));
 
         doAnswer(invocation -> {
+                    if (!release.await(6, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("테스트 대기 시간 초과");
+                    }
 
-            if (!release.await(6, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("테스트 대기 시간 초과");
-            }
-
-            return null;
-
-        }).when(processor).finishConfirmed(MEMBER_ID);
+                    return null;
+                })
+                .when(processor)
+                .finishConfirmed(MEMBER_ID);
 
         try {
             // when & then
             assertTimeout(Duration.ofSeconds(1), () -> {
+                var response = controller.unlink("KakaoAK test-key", "10", SUBJECT, "UNLINK_FROM_APPS");
 
-                var response = controller.unlink(
-                    "KakaoAK test-key",
-                    "10",
-                    SUBJECT,
-                    "UNLINK_FROM_APPS");
-
-                assertThat(response.getStatusCode().value())
-                    .isEqualTo(200);
+                assertThat(response.getStatusCode().value()).isEqualTo(200);
             });
 
         } finally {
@@ -312,10 +252,8 @@ class MysqlUnlinkInboxTest {
             inbox.close();
         }
 
-        verify(withdrawals)
-            .acceptKakaoUnlink(SUBJECT, NOW);
+        verify(withdrawals).acceptKakaoUnlink(SUBJECT, NOW);
 
-        verify(processor)
-            .finishConfirmed(MEMBER_ID);
+        verify(processor).finishConfirmed(MEMBER_ID);
     }
 }

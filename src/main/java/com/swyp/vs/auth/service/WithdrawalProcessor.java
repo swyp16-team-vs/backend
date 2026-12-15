@@ -49,8 +49,8 @@ public class WithdrawalProcessor {
                 return null;
             }
 
-            //guard.claim = 카카오 API 를 호출하는 동안에는 db lock 하지 않는다.
-            //대신 일정 시간동안 다른 작업이 회원의 탈퇴 처리를 시작하지 못하도록 한다.
+            // guard.claim = 카카오 API 를 호출하는 동안에는 db lock 하지 않는다.
+            // 대신 일정 시간동안 다른 작업이 회원의 탈퇴 처리를 시작하지 못하도록 한다.
             if (!guard.claim(clock.instant())) {
                 throw new IllegalStateException("이미 처리 중입니다.");
             }
@@ -134,7 +134,7 @@ public class WithdrawalProcessor {
     private void finish(long id) {
 
         transaction.executeWithoutResult(status -> {
-            //member, withdrawal_guard 테이블 lock
+            // member, withdrawal_guard 테이블 lock
             var guard = lock(id);
 
             if (guard == null) {
@@ -145,15 +145,15 @@ public class WithdrawalProcessor {
                 throw new IllegalStateException("연결 해제 미확인");
             }
 
-            //OAuth 로그인 이력 삭제
+            // OAuth 로그인 이력 삭제
             attempts.deleteForWithdrawal(members.findWithdrawalSubject(id).orElseThrow());
 
             Instant now = clock.instant();
 
-            //member 데이터 정리: member 삭제 정책에 따라 연결된 테이블들 정리(CASCADE, SET NULL)
+            // member 데이터 정리: member 삭제 정책에 따라 연결된 테이블들 정리(CASCADE, SET NULL)
             members.deleteWithdrawnMember(id, now);
 
-            //탈퇴 처리 완료
+            // 탈퇴 처리 완료
             guard.complete(now);
         });
     }
@@ -165,8 +165,7 @@ public class WithdrawalProcessor {
     @Scheduled(fixedDelay = 30000, initialDelay = 30000)
     public void retry() {
         // 회원 ID 가 남아있고, 탈퇴가 접수되어있고, 탈퇴가 완료되지 않았고, 다시 처리할 시간이 된 회원
-        for (long id : withdrawals.pending(
-            clock.instant(), PageRequest.of(0, 100))) { //최대 100명
+        for (long id : withdrawals.pending(clock.instant(), PageRequest.of(0, 100))) { // 최대 100명
 
             try {
                 process(id);

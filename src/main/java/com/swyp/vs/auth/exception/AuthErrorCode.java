@@ -31,9 +31,7 @@ public enum AuthErrorCode implements ErrorCode {
     AUTH_ACCESS_TOKEN_INVALID(UNAUTHORIZED, "로그인이 필요하거나 세션이 만료됐습니다. 다시 로그인해 주세요."),
     MEMBER_WITHDRAWAL_CONFIRMATION_INVALID(BAD_REQUEST, "탈퇴 문구를 정확히 입력해 주세요."),
 
-    MEMBER_WITHDRAWAL_UNAVAILABLE(
-        SERVICE_UNAVAILABLE,
-        "탈퇴 요청을 접수하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    MEMBER_WITHDRAWAL_UNAVAILABLE(SERVICE_UNAVAILABLE, "탈퇴 요청을 접수하지 못했어요. 잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;
     private final String message;

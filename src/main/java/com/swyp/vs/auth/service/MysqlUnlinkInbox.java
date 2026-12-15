@@ -21,14 +21,10 @@ import org.springframework.stereotype.Service;
  * 접수 이후의 처리 실패는 기존 탈퇴 스케줄러가 재시도한다.
  */
 @Service
-@ConditionalOnProperty(
-    name = "auth.kakao.unlink-inbox-type",
-    havingValue = "mysql",
-    matchIfMissing = true)
+@ConditionalOnProperty(name = "auth.kakao.unlink-inbox-type", havingValue = "mysql", matchIfMissing = true)
 public class MysqlUnlinkInbox implements UnlinkInbox {
 
-    private static final Logger log =
-        LoggerFactory.getLogger(MysqlUnlinkInbox.class);
+    private static final Logger log = LoggerFactory.getLogger(MysqlUnlinkInbox.class);
 
     private static final long ACCEPT_TIMEOUT_SECONDS = 2L;
 
@@ -36,13 +32,9 @@ public class MysqlUnlinkInbox implements UnlinkInbox {
     private final WithdrawalProcessor processor;
     private final Clock clock;
 
-    private final ExecutorService workers =
-        Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
 
-    public MysqlUnlinkInbox(
-        WithdrawalService withdrawals,
-        WithdrawalProcessor processor,
-        Clock clock) {
+    public MysqlUnlinkInbox(WithdrawalService withdrawals, WithdrawalProcessor processor, Clock clock) {
 
         this.withdrawals = withdrawals;
         this.processor = processor;
@@ -80,9 +72,7 @@ public class MysqlUnlinkInbox implements UnlinkInbox {
 
         } catch (ExecutionException e) {
 
-            throw new IllegalStateException(
-                "카카오 연결 해제 DB 접수 실패",
-                e.getCause());
+            throw new IllegalStateException("카카오 연결 해제 DB 접수 실패", e.getCause());
         }
     }
 
@@ -90,15 +80,10 @@ public class MysqlUnlinkInbox implements UnlinkInbox {
      * 카카오 연결 해제 요청을 DB에 접수한다.
      * 접수 트랜잭션이 커밋되면 응답 대기를 해제한다.
      */
-    private void accept(
-        String subject,
-        Instant received,
-        CompletableFuture<Void> accepted) {
+    private void accept(String subject, Instant received, CompletableFuture<Void> accepted) {
 
         try {
-            var memberId = withdrawals.acceptKakaoUnlink(
-                subject,
-                received);
+            var memberId = withdrawals.acceptKakaoUnlink(subject, received);
 
             // DB 접수 트랜잭션 커밋 완료
             accepted.complete(null);
@@ -108,9 +93,7 @@ public class MysqlUnlinkInbox implements UnlinkInbox {
 
         } catch (RuntimeException e) {
 
-            log.error(
-                "AUTH_KAKAO_UNLINK_DATABASE_FAILED cause={}",
-                e.getClass().getSimpleName());
+            log.error("AUTH_KAKAO_UNLINK_DATABASE_FAILED cause={}", e.getClass().getSimpleName());
 
             accepted.completeExceptionally(e);
         }
@@ -127,9 +110,7 @@ public class MysqlUnlinkInbox implements UnlinkInbox {
 
         } catch (RuntimeException e) {
 
-            log.warn(
-                "AUTH_KAKAO_UNLINK_CLEANUP_FAILED cause={}",
-                e.getClass().getSimpleName());
+            log.warn("AUTH_KAKAO_UNLINK_CLEANUP_FAILED cause={}", e.getClass().getSimpleName());
         }
     }
 

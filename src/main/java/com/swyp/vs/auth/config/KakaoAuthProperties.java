@@ -11,27 +11,21 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "auth.kakao")
 public record KakaoAuthProperties(
+        @NotBlank(message = "KAKAO_CLIENT_ID는 필수입니다.") String clientId,
 
-    @NotBlank(message = "KAKAO_CLIENT_ID는 필수입니다.")
-    String clientId,
+        @NotBlank(message = "KAKAO_REDIRECT_URI는 필수입니다.") String redirectUri,
 
-    @NotBlank(message = "KAKAO_REDIRECT_URI는 필수입니다.")
-    String redirectUri,
+        @NotNull(message = "KAKAO_STATE_TTL은 필수입니다.") Duration stateTtl,
 
-    @NotNull(message = "KAKAO_STATE_TTL은 필수입니다.")
-    Duration stateTtl,
+        String clientSecret,
 
-    String clientSecret,
+        @NotBlank(message = "KAKAO_APP_ID는 필수입니다.") String appId,
 
-    @NotBlank(message = "KAKAO_APP_ID는 필수입니다.")
-    String appId,
+        @NotBlank(message = "KAKAO_PRIMARY_ADMIN_KEY는 필수입니다.")
+        String primaryAdminKey,
 
-    @NotBlank(message = "KAKAO_PRIMARY_ADMIN_KEY는 필수입니다.")
-    String primaryAdminKey,
-
-    @NotBlank(message = "KAKAO_WITHDRAWAL_DIGEST_SECRET은 필수입니다.")
-    String withdrawalDigestSecret
-) {
+        @NotBlank(message = "KAKAO_WITHDRAWAL_DIGEST_SECRET은 필수입니다.")
+        String withdrawalDigestSecret) {
 
     /**
      * 카카오 로그인 콜백 주소의 기본 형식을 검증한다.
@@ -46,13 +40,12 @@ public record KakaoAuthProperties(
         try {
             URI uri = URI.create(redirectUri);
 
-            return ("http".equalsIgnoreCase(uri.getScheme())
-                || "https".equalsIgnoreCase(uri.getScheme()))
-                && uri.getHost() != null
-                && uri.getRawUserInfo() == null
-                && uri.getRawFragment() == null
-                && uri.getPort() != 0
-                && uri.getPort() <= 65535;
+            return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                    && uri.getHost() != null
+                    && uri.getRawUserInfo() == null
+                    && uri.getRawFragment() == null
+                    && uri.getPort() != 0
+                    && uri.getPort() <= 65535;
 
         } catch (IllegalArgumentException e) {
             return false;

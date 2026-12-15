@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class WithdrawalService { //공통 탈퇴 접수
+public class WithdrawalService { // 공통 탈퇴 접수
 
     private final OauthLoginAttemptRepository attempts;
     private final RefreshTokenRepository refreshTokens;
@@ -34,12 +34,12 @@ public class WithdrawalService { //공통 탈퇴 접수
      * 탈퇴 식별값 생성에 사용할 HMAC 키를 서버 시작 시 검증한다.
      */
     public WithdrawalService(
-        OauthLoginAttemptRepository attempts,
-        RefreshTokenRepository refreshTokens,
-        WithdrawalGuardRepository withdrawals,
-        MemberQuery members,
-        Clock clock,
-        @Value("${auth.kakao.withdrawal-digest-secret}") String digestSecret) {
+            OauthLoginAttemptRepository attempts,
+            RefreshTokenRepository refreshTokens,
+            WithdrawalGuardRepository withdrawals,
+            MemberQuery members,
+            Clock clock,
+            @Value("${auth.kakao.withdrawal-digest-secret}") String digestSecret) {
 
         this.attempts = attempts;
         this.refreshTokens = refreshTokens;
@@ -77,8 +77,7 @@ public class WithdrawalService { //공통 탈퇴 접수
     public void requestWithdrawal(long memberId) {
 
         String subject =
-                members.findWithdrawalSubject(memberId)
-                    .orElseThrow(() -> new BusinessException(AUTH_REQUIRED));
+                members.findWithdrawalSubject(memberId).orElseThrow(() -> new BusinessException(AUTH_REQUIRED));
 
         Instant now = clock.instant();
 
@@ -91,7 +90,7 @@ public class WithdrawalService { //공통 탈퇴 접수
      * 검증된 웹훅의 카카오 회원번호로 가입 대기 토큰부터 무효화한다.
      * 기존 회원이 있으면 연결 해제가 이미 확인된 상태로 접수한다.
      */
-    @Transactional(timeout = 2) //카카오 웹훅은 3초 이내에 응답해야한다는 규칙
+    @Transactional(timeout = 2) // 카카오 웹훅은 3초 이내에 응답해야한다는 규칙
     public Optional<Long> acceptKakaoUnlink(String subject, Instant received) {
 
         Instant now = clock.instant();
@@ -99,9 +98,7 @@ public class WithdrawalService { //공통 탈퇴 접수
         // 이전 웹훅 재처리 시 이후에 발급한 가입 토큰은 보존한다.
         attempts.invalidateAtUnlink(subject, now, received);
 
-        return members
-            .findAtUnlink(subject, received)
-            .map(account -> {
+        return members.findAtUnlink(subject, received).map(account -> {
             register(account.id(), subject, now, Source.KAKAO_WEBHOOK);
 
             return account.id();
@@ -114,26 +111,25 @@ public class WithdrawalService { //공통 탈퇴 접수
      */
     private void register(long memberId, String subject, Instant now, Source source) {
 
-        //member 비관적 lock : 회원이 여러 요청을 동시에 보낼 수 있기 때문.
+        // member 비관적 lock : 회원이 여러 요청을 동시에 보낼 수 있기 때문.
         if (!members.lockForSessionChange(memberId)) {
             return;
         }
 
-        //withdrawal_guard 기록 있으면 사용, 없으면 생성 => 멱등성
+        // withdrawal_guard 기록 있으면 사용, 없으면 생성 => 멱등성
         var guard = withdrawals
                 .findByMemberIdForUpdate(memberId)
-                .orElseGet(() -> withdrawals.save(
-                    WithdrawalGuard.request(memberId, digestSubject(subject), now)));
+                .orElseGet(() -> withdrawals.save(WithdrawalGuard.request(memberId, digestSubject(subject), now)));
 
-        //카카오 웹훅이면 unlink
+        // 카카오 웹훅이면 unlink
         if (source == Source.KAKAO_WEBHOOK) {
             guard.confirmUnlink(now);
         }
 
-        //회원이 쓴 사연들 모두 숨김처리
+        // 회원이 쓴 사연들 모두 숨김처리
         members.hideAuthoredPolls(memberId);
 
-        //회원의 refresh token 들 모두 폐기
+        // 회원의 refresh token 들 모두 폐기
         refreshTokens.revokeAllActiveByMemberId(memberId, now);
     }
 
@@ -155,8 +151,7 @@ public class WithdrawalService { //공통 탈퇴 접수
             return mac.doFinal(subject.getBytes(StandardCharsets.UTF_8));
 
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException(
-                "탈퇴 식별값을 생성할 수 없습니다.", e);
+            throw new IllegalStateException("탈퇴 식별값을 생성할 수 없습니다.", e);
         }
     }
     /**
@@ -165,8 +160,7 @@ public class WithdrawalService { //공통 탈퇴 접수
     private static SecretKeySpec createDigestKey(String digestSecret) {
 
         if (digestSecret == null || digestSecret.isBlank()) {
-            throw new IllegalArgumentException(
-                "KAKAO_WITHDRAWAL_DIGEST_SECRET은 필수입니다.");
+            throw new IllegalArgumentException("KAKAO_WITHDRAWAL_DIGEST_SECRET은 필수입니다.");
         }
 
         byte[] key;
@@ -175,13 +169,11 @@ public class WithdrawalService { //공통 탈퇴 접수
             key = Base64.getDecoder().decode(digestSecret);
 
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(
-                "KAKAO_WITHDRAWAL_DIGEST_SECRET은 Base64 형식이어야 합니다.");
+            throw new IllegalArgumentException("KAKAO_WITHDRAWAL_DIGEST_SECRET은 Base64 형식이어야 합니다.");
         }
 
         if (key.length < 32) {
-            throw new IllegalArgumentException(
-                "KAKAO_WITHDRAWAL_DIGEST_SECRET은 Base64 디코딩 후 최소 32바이트여야 합니다.");
+            throw new IllegalArgumentException("KAKAO_WITHDRAWAL_DIGEST_SECRET은 Base64 디코딩 후 최소 32바이트여야 합니다.");
         }
 
         return new SecretKeySpec(key, "HmacSHA256");

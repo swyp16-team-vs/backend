@@ -21,8 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
-@DirtiesContext(
-    classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class RefreshTokenConcurrencyTest {
 
     @Autowired
@@ -53,15 +52,15 @@ class RefreshTokenConcurrencyTest {
                 """);
 
         memberId = members.registerKakaoMember(
-            "123",
-            1L,
-            Map.of(
-                MemberQuery.AgreementType.MINIMUM_AGE, "v1",
-                MemberQuery.AgreementType.TERMS, "v1",
-                MemberQuery.AgreementType.PRIVACY, "v1"),
-            Instant.now(),
-            true
-        ).id();
+                        "123",
+                        1L,
+                        Map.of(
+                                MemberQuery.AgreementType.MINIMUM_AGE, "v1",
+                                MemberQuery.AgreementType.TERMS, "v1",
+                                MemberQuery.AgreementType.PRIVACY, "v1"),
+                        Instant.now(),
+                        true)
+                .id();
     }
 
     /**
@@ -69,11 +68,7 @@ class RefreshTokenConcurrencyTest {
      */
     private String issueToken(long deviceId) {
 
-        return tx.execute(status ->
-            tokens.issueInitial(
-                memberId,
-                deviceId,
-                Instant.now()));
+        return tx.execute(status -> tokens.issueInitial(memberId, deviceId, Instant.now()));
     }
 
     /**
@@ -100,16 +95,13 @@ class RefreshTokenConcurrencyTest {
         var result = tokens.rotate(rawToken);
 
         // then
-        assertThat(result)
-            .isInstanceOf(RefreshTokenService.Rotation.class);
+        assertThat(result).isInstanceOf(RefreshTokenService.Rotation.class);
 
         var rotation = (RefreshTokenService.Rotation) result;
 
         assertThat(rotation.accessToken()).isNotBlank();
 
-        assertThat(rotation.refreshToken())
-            .isNotBlank()
-            .isNotEqualTo(rawToken);
+        assertThat(rotation.refreshToken()).isNotBlank().isNotEqualTo(rawToken);
 
         assertThat(activeTokenCount()).isOne();
 
@@ -120,8 +112,7 @@ class RefreshTokenConcurrencyTest {
                 WHERE member_id = ?
                   AND rotated_at IS NOT NULL
                   AND revoked_at IS NOT NULL
-                """, Integer.class, memberId))
-            .isOne();
+                """, Integer.class, memberId)).isOne();
     }
 
     @Test
@@ -133,8 +124,7 @@ class RefreshTokenConcurrencyTest {
 
         var firstResult = tokens.rotate(firstToken);
 
-        assertThat(firstResult)
-            .isInstanceOf(RefreshTokenService.Rotation.class);
+        assertThat(firstResult).isInstanceOf(RefreshTokenService.Rotation.class);
 
         assertThat(activeTokenCount()).isEqualTo(2);
 
@@ -142,19 +132,16 @@ class RefreshTokenConcurrencyTest {
         var reused = tokens.rotate(firstToken);
 
         // then
-        assertThat(reused)
-            .isEqualTo(RefreshTokenService.RotationFailure.REUSED);
+        assertThat(reused).isEqualTo(RefreshTokenService.RotationFailure.REUSED);
 
         assertThat(activeTokenCount()).isZero();
 
         // 다른 기기의 Refresh Token도 폐기되어야 한다.
-        assertThat(tokens.rotate(otherDeviceToken))
-            .isEqualTo(RefreshTokenService.RotationFailure.INVALID);
+        assertThat(tokens.rotate(otherDeviceToken)).isEqualTo(RefreshTokenService.RotationFailure.INVALID);
     }
 
     @Test
-    void 동일한_Refresh_Token을_동시에_재발급하면_한_건만_회전에_성공한다()
-        throws Exception {
+    void 동일한_Refresh_Token을_동시에_재발급하면_한_건만_회전에_성공한다() throws Exception {
 
         // given
         String rawToken = issueToken(1L);
@@ -162,11 +149,9 @@ class RefreshTokenConcurrencyTest {
         var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
 
-        try (var executor =
-                 Executors.newVirtualThreadPerTaskExecutor()) {
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
 
             var first = executor.submit(() -> {
-
                 ready.countDown();
 
                 if (!start.await(5, TimeUnit.SECONDS)) {
@@ -177,7 +162,6 @@ class RefreshTokenConcurrencyTest {
             });
 
             var second = executor.submit(() -> {
-
                 ready.countDown();
 
                 if (!start.await(5, TimeUnit.SECONDS)) {
@@ -193,19 +177,16 @@ class RefreshTokenConcurrencyTest {
             // when
             start.countDown();
 
-            var results = List.of(
-                first.get(10, TimeUnit.SECONDS),
-                second.get(10, TimeUnit.SECONDS));
+            var results = List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
 
             // then
             long successCount = results.stream()
-                .filter(RefreshTokenService.Rotation.class::isInstance)
-                .count();
+                    .filter(RefreshTokenService.Rotation.class::isInstance)
+                    .count();
 
             long reusedCount = results.stream()
-                .filter(result ->
-                    result == RefreshTokenService.RotationFailure.REUSED)
-                .count();
+                    .filter(result -> result == RefreshTokenService.RotationFailure.REUSED)
+                    .count();
 
             // 동일한 Refresh Token으로 한 번만 발급된다.
             assertThat(successCount).isEqualTo(1L);
@@ -221,14 +202,12 @@ class RefreshTokenConcurrencyTest {
                     SELECT COUNT(*)
                     FROM refresh_token
                     WHERE member_id = ?
-                    """, Integer.class, memberId))
-                .isEqualTo(2);
+                    """, Integer.class, memberId)).isEqualTo(2);
         }
     }
 
     @Test
-    void 서로_다른_기기의_Refresh_Token은_각각_재발급할_수_있다()
-        throws Exception {
+    void 서로_다른_기기의_Refresh_Token은_각각_재발급할_수_있다() throws Exception {
 
         // given
         String firstToken = issueToken(1L);
@@ -237,11 +216,9 @@ class RefreshTokenConcurrencyTest {
         var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
 
-        try (var executor =
-                 Executors.newVirtualThreadPerTaskExecutor()) {
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
 
             var first = executor.submit(() -> {
-
                 ready.countDown();
 
                 if (!start.await(5, TimeUnit.SECONDS)) {
@@ -252,7 +229,6 @@ class RefreshTokenConcurrencyTest {
             });
 
             var second = executor.submit(() -> {
-
                 ready.countDown();
 
                 if (!start.await(5, TimeUnit.SECONDS)) {
@@ -271,11 +247,9 @@ class RefreshTokenConcurrencyTest {
             var secondResult = second.get(10, TimeUnit.SECONDS);
 
             // then
-            assertThat(firstResult)
-                .isInstanceOf(RefreshTokenService.Rotation.class);
+            assertThat(firstResult).isInstanceOf(RefreshTokenService.Rotation.class);
 
-            assertThat(secondResult)
-                .isInstanceOf(RefreshTokenService.Rotation.class);
+            assertThat(secondResult).isInstanceOf(RefreshTokenService.Rotation.class);
 
             // 각 기기의 활성 Refresh Token 유지
             assertThat(activeTokenCount()).isEqualTo(2);
@@ -295,13 +269,11 @@ class RefreshTokenConcurrencyTest {
         var result = tokens.rotate(firstToken);
 
         // then
-        assertThat(result)
-            .isEqualTo(RefreshTokenService.RotationFailure.INVALID);
+        assertThat(result).isEqualTo(RefreshTokenService.RotationFailure.INVALID);
 
         // 다른 기기는 로그인 상태를 유지한다.
         assertThat(activeTokenCount()).isOne();
 
-        assertThat(tokens.rotate(secondToken))
-            .isInstanceOf(RefreshTokenService.Rotation.class);
+        assertThat(tokens.rotate(secondToken)).isInstanceOf(RefreshTokenService.Rotation.class);
     }
 }

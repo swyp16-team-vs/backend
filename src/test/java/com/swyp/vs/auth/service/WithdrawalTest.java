@@ -3,8 +3,7 @@ package com.swyp.vs.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
-import java.util.List;
-import org.springframework.data.domain.PageRequest;
+
 import com.swyp.vs.auth.domain.WithdrawalGuard;
 import com.swyp.vs.auth.repository.OauthLoginAttemptRepository;
 import com.swyp.vs.auth.repository.RefreshTokenRepository;
@@ -16,10 +15,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -249,11 +250,9 @@ class WithdrawalTest {
     void 탈퇴를_접수하면_사연을_숨기고_전체_세션을_폐기한다() {
 
         // given
-        when(guards.findByMemberIdForUpdate(1))
-            .thenReturn(Optional.empty());
+        when(guards.findByMemberIdForUpdate(1)).thenReturn(Optional.empty());
 
-        when(guards.save(any()))
-            .thenAnswer(i -> i.getArgument(0));
+        when(guards.save(any())).thenAnswer(i -> i.getArgument(0));
 
         // when
         service.requestWithdrawal(1L);
@@ -284,26 +283,23 @@ class WithdrawalTest {
     void 재시도_예정_시각_이전에는_다시_실행하지_않는다() {
 
         // given
-        doThrow(new IllegalStateException("카카오 연결 해제 실패"))
-            .when(kakao)
-            .unlink("123");
+        doThrow(new IllegalStateException("카카오 연결 해제 실패")).when(kakao).unlink("123");
 
         // 최초 처리 실패
         assertThrows(IllegalStateException.class, () -> processor.process(1L));
 
         assertThat(guard.getRetryCount()).isOne();
 
-        assertThat(guard.getNextRetryAt())
-            .isEqualTo(now.plusSeconds(60));
+        assertThat(guard.getNextRetryAt()).isEqualTo(now.plusSeconds(60));
 
         // 59초 경과
         var early = new WithdrawalProcessor(
-            members,
-            guards,
-            attempts,
-            kakao,
-            Clock.offset(clock, Duration.ofSeconds(59)),
-            new TransactionTemplate(mock(PlatformTransactionManager.class)));
+                members,
+                guards,
+                attempts,
+                kakao,
+                Clock.offset(clock, Duration.ofSeconds(59)),
+                new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
         // when & then
         assertThrows(IllegalStateException.class, () -> early.process(1L));
@@ -316,8 +312,7 @@ class WithdrawalTest {
         // 재시도 횟수와 예정 시각도 변경되면 안 된다.
         assertThat(guard.getRetryCount()).isOne();
 
-        assertThat(guard.getNextRetryAt())
-            .isEqualTo(now.plusSeconds(60));
+        assertThat(guard.getNextRetryAt()).isEqualTo(now.plusSeconds(60));
 
         assertThat(guard.getCompletedAt()).isNull();
     }
@@ -341,11 +336,9 @@ class WithdrawalTest {
 
             guard.failed(current);
 
-            assertThat(guard.getRetryCount())
-                .isEqualTo(i + 1);
+            assertThat(guard.getRetryCount()).isEqualTo(i + 1);
 
-            assertThat(guard.getNextRetryAt())
-                .isEqualTo(current.plusSeconds(delays[i]));
+            assertThat(guard.getNextRetryAt()).isEqualTo(current.plusSeconds(delays[i]));
 
             assertThat(guard.getCompletedAt()).isNull();
 
@@ -364,9 +357,9 @@ class WithdrawalTest {
 
         // given
         doThrow(new IllegalStateException("카카오 연결 해제 실패"))
-            .doNothing()
-            .when(kakao)
-            .unlink("123");
+                .doNothing()
+                .when(kakao)
+                .unlink("123");
 
         // 최초 탈퇴 후속 처리 실패
         assertThrows(IllegalStateException.class, () -> processor.process(1L));
@@ -378,16 +371,15 @@ class WithdrawalTest {
         Instant retryAt = now.plusSeconds(60);
 
         var later = new WithdrawalProcessor(
-            members,
-            guards,
-            attempts,
-            kakao,
-            Clock.offset(clock, Duration.ofMinutes(1)),
-            new TransactionTemplate(mock(PlatformTransactionManager.class)));
+                members,
+                guards,
+                attempts,
+                kakao,
+                Clock.offset(clock, Duration.ofMinutes(1)),
+                new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
         // 재시도 대상 회원 조회
-        when(guards.pending(retryAt, PageRequest.of(0, 100)))
-            .thenReturn(List.of(1L));
+        when(guards.pending(retryAt, PageRequest.of(0, 100))).thenReturn(List.of(1L));
 
         // when
         later.retry();
@@ -410,8 +402,7 @@ class WithdrawalTest {
 
         assertThat(guard.getNextRetryAt()).isNull();
 
-        assertThat(guard.getExpiresAt())
-            .isEqualTo(retryAt.plus(Duration.ofDays(30)));
+        assertThat(guard.getExpiresAt()).isEqualTo(retryAt.plus(Duration.ofDays(30)));
     }
     /**
      * 여러 회원의 탈퇴를 재처리할 때 한 회원의 처리에 실패해도
@@ -423,22 +414,16 @@ class WithdrawalTest {
         // given
         var secondGuard = WithdrawalGuard.request(2L, new byte[32], now);
 
-        when(guards.pending(now, PageRequest.of(0, 100)))
-            .thenReturn(List.of(1L, 2L));
+        when(guards.pending(now, PageRequest.of(0, 100))).thenReturn(List.of(1L, 2L));
 
-        when(members.lockForSessionChange(2L))
-            .thenReturn(true);
+        when(members.lockForSessionChange(2L)).thenReturn(true);
 
-        when(members.findWithdrawalSubject(2L))
-            .thenReturn(Optional.of("456"));
+        when(members.findWithdrawalSubject(2L)).thenReturn(Optional.of("456"));
 
-        when(guards.findByMemberIdForUpdate(2L))
-            .thenReturn(Optional.of(secondGuard));
+        when(guards.findByMemberIdForUpdate(2L)).thenReturn(Optional.of(secondGuard));
 
         // 첫 번째 회원만 카카오 연결 해제 실패
-        doThrow(new IllegalStateException("카카오 연결 해제 실패"))
-            .when(kakao)
-            .unlink("123");
+        doThrow(new IllegalStateException("카카오 연결 해제 실패")).when(kakao).unlink("123");
 
         // when
         processor.retry();
@@ -454,8 +439,7 @@ class WithdrawalTest {
 
         assertThat(guard.getRetryCount()).isOne();
 
-        assertThat(guard.getNextRetryAt())
-            .isEqualTo(now.plusSeconds(60));
+        assertThat(guard.getNextRetryAt()).isEqualTo(now.plusSeconds(60));
 
         // 두 번째 회원은 정상적으로 탈퇴를 완료한다.
         verify(kakao).unlink("456");

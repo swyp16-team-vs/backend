@@ -33,11 +33,9 @@ import org.springframework.core.io.ClassPathResource;
 
 class AuthConfigurationTest {
 
-    private static final String VALID_SECRET =
-        Base64.getEncoder().encodeToString(new byte[32]);
+    private static final String VALID_SECRET = Base64.getEncoder().encodeToString(new byte[32]);
 
-    private static final String SHORT_SECRET =
-        Base64.getEncoder().encodeToString(new byte[31]);
+    private static final String SHORT_SECRET = Base64.getEncoder().encodeToString(new byte[31]);
 
     /**
      * 정상적인 테스트 환경변수를 준비한다.
@@ -65,8 +63,7 @@ class AuthConfigurationTest {
         // Kakao
         env.put("KAKAO_CLIENT_ID", "test-client-id");
         env.put("KAKAO_CLIENT_SECRET", "test-client-secret");
-        env.put("KAKAO_REDIRECT_URI",
-            "https://api.example.com/api/v1/auth/kakao/callback");
+        env.put("KAKAO_REDIRECT_URI", "https://api.example.com/api/v1/auth/kakao/callback");
         env.put("KAKAO_STATE_TTL", "PT5M");
         env.put("KAKAO_APP_ID", "123456");
         env.put("KAKAO_PRIMARY_ADMIN_KEY", "test-admin-key");
@@ -83,58 +80,39 @@ class AuthConfigurationTest {
     private ApplicationContextRunner contextRunner(Map<String, Object> env) {
 
         return new ApplicationContextRunner()
-            .withInitializer(context -> {
+                .withInitializer(context -> {
+                    var environment = context.getEnvironment();
+                    var sources = environment.getPropertySources();
 
-                var environment = context.getEnvironment();
-                var sources = environment.getPropertySources();
+                    sources.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
 
-                sources.remove(
-                    StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+                    sources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
 
-                sources.remove(
-                    StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+                    var yaml = new YamlPropertiesFactoryBean();
 
-                var yaml = new YamlPropertiesFactoryBean();
+                    yaml.setResources(new ClassPathResource("application.yaml"));
 
-                yaml.setResources(
-                    new ClassPathResource("application.yaml"));
+                    var properties = Objects.requireNonNull(yaml.getObject());
 
-                var properties = Objects.requireNonNull(yaml.getObject());
+                    sources.addLast(new PropertiesPropertySource("applicationYaml", properties));
 
-                sources.addLast(
-                    new PropertiesPropertySource(
-                        "applicationYaml", properties));
+                    sources.addFirst(new MapPropertySource("testEnvironment", env));
 
-                sources.addFirst(
-                    new MapPropertySource("testEnvironment", env));
-
-                context.getBeanFactory().setConversionService(
-                    new ApplicationConversionService());
-            })
-            .withUserConfiguration(AuthTestConfiguration.class)
-            .withBean(Clock.class, Clock::systemUTC)
-            .withBean(
-                OauthLoginAttemptRepository.class,
-                () -> mock(OauthLoginAttemptRepository.class))
-            .withBean(
-                RefreshTokenRepository.class,
-                () -> mock(RefreshTokenRepository.class))
-            .withBean(
-                WithdrawalGuardRepository.class,
-                () -> mock(WithdrawalGuardRepository.class))
-            .withBean(
-                MemberQuery.class,
-                () -> mock(MemberQuery.class));
+                    context.getBeanFactory().setConversionService(new ApplicationConversionService());
+                })
+                .withUserConfiguration(AuthTestConfiguration.class)
+                .withBean(Clock.class, Clock::systemUTC)
+                .withBean(OauthLoginAttemptRepository.class, () -> mock(OauthLoginAttemptRepository.class))
+                .withBean(RefreshTokenRepository.class, () -> mock(RefreshTokenRepository.class))
+                .withBean(WithdrawalGuardRepository.class, () -> mock(WithdrawalGuardRepository.class))
+                .withBean(MemberQuery.class, () -> mock(MemberQuery.class));
     }
 
     /**
      * 인증 환경변수 검증에 필요한 실제 Bean만 등록한다.
      */
     @Configuration(proxyBeanMethods = false)
-    @EnableConfigurationProperties({
-        AuthProperties.class,
-        KakaoAuthProperties.class
-    })
+    @EnableConfigurationProperties({AuthProperties.class, KakaoAuthProperties.class})
     @Import({
         JwtAccessTokenIssuer.class,
         WithdrawalService.class,
@@ -154,11 +132,9 @@ class AuthConfigurationTest {
         env.put(name, value);
 
         contextRunner(env).run(context -> {
-
             assertThat(context).hasFailed();
 
-            assertThat(context.getStartupFailure())
-                .hasStackTraceContaining(name);
+            assertThat(context.getStartupFailure()).hasStackTraceContaining(name);
         });
     }
 
@@ -170,7 +146,6 @@ class AuthConfigurationTest {
     void 필수_환경변수가_정상적이면_인증_설정이_초기화된다() {
 
         contextRunner(validEnvironment()).run(context -> {
-
             assertThat(context).hasNotFailed();
 
             assertThat(context).hasSingleBean(AuthProperties.class);
@@ -182,21 +157,17 @@ class AuthConfigurationTest {
 
             var auth = context.getBean(AuthProperties.class);
 
-            assertThat(auth.frontendOrigin().toString())
-                .isEqualTo("https://app.example.com");
+            assertThat(auth.frontendOrigin().toString()).isEqualTo("https://app.example.com");
 
-            assertThat(auth.signupTtl())
-                .isEqualTo(Duration.ofMinutes(10));
+            assertThat(auth.signupTtl()).isEqualTo(Duration.ofMinutes(10));
 
-            assertThat(auth.refreshTtl())
-                .isEqualTo(Duration.ofDays(14));
+            assertThat(auth.refreshTtl()).isEqualTo(Duration.ofDays(14));
 
             var kakao = context.getBean(KakaoAuthProperties.class);
 
             assertThat(kakao.appId()).isEqualTo("123456");
 
-            assertThat(kakao.stateTtl())
-                .isEqualTo(Duration.ofMinutes(5));
+            assertThat(kakao.stateTtl()).isEqualTo(Duration.ofMinutes(5));
         });
     }
 
@@ -213,24 +184,19 @@ class AuthConfigurationTest {
 
         // when & then
         contextRunner(env).run(context -> {
-
             assertThat(context).hasNotFailed();
 
             var auth = context.getBean(AuthProperties.class);
             var kakao = context.getBean(KakaoAuthProperties.class);
 
-            assertThat(auth.signupTtl())
-                .isEqualTo(Duration.ofMinutes(10));
+            assertThat(auth.signupTtl()).isEqualTo(Duration.ofMinutes(10));
 
-            assertThat(auth.refreshTtl())
-                .isEqualTo(Duration.ofDays(14));
+            assertThat(auth.refreshTtl()).isEqualTo(Duration.ofDays(14));
 
-            assertThat(kakao.stateTtl())
-                .isEqualTo(Duration.ofMinutes(5));
+            assertThat(kakao.stateTtl()).isEqualTo(Duration.ofMinutes(5));
 
-            assertThat(context.getEnvironment()
-                .getProperty("auth.jwt.access-ttl"))
-                .isEqualTo("PT15M");
+            assertThat(context.getEnvironment().getProperty("auth.jwt.access-ttl"))
+                    .isEqualTo("PT15M");
         });
     }
 
@@ -239,31 +205,33 @@ class AuthConfigurationTest {
     // ============================================================
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "",
-        "/",
-        "localhost:3000",
-        "ftp://example.com",
-        "https://example.com/",
-        "https://example.com/login",
-        "https://example.com?test=1",
-        "https://example.com#fragment",
-        "https://user@example.com",
-        "https://example.com:0",
-        "https://example.com:65536"
-    })
+    @ValueSource(
+            strings = {
+                "",
+                "/",
+                "localhost:3000",
+                "ftp://example.com",
+                "https://example.com/",
+                "https://example.com/login",
+                "https://example.com?test=1",
+                "https://example.com#fragment",
+                "https://user@example.com",
+                "https://example.com:0",
+                "https://example.com:65536"
+            })
     void 잘못된_Origin이면_초기화에_실패한다(String origin) {
 
         설정_오류를_검증한다("AUTH_FRONTEND_ORIGIN", origin);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "http://localhost:3000",
-        "http://localhost:5173",
-        "https://example.com",
-        "https://app.example.com"
-    })
+    @ValueSource(
+            strings = {
+                "http://localhost:3000",
+                "http://localhost:5173",
+                "https://example.com",
+                "https://app.example.com"
+            })
     void 정상적인_Origin이면_초기화에_성공한다(String origin) {
 
         // given
@@ -273,13 +241,10 @@ class AuthConfigurationTest {
 
         // when & then
         contextRunner(env).run(context -> {
-
             assertThat(context).hasNotFailed();
 
-            assertThat(context.getBean(AuthProperties.class)
-                .frontendOrigin()
-                .toString())
-                .isEqualTo(origin);
+            assertThat(context.getBean(AuthProperties.class).frontendOrigin().toString())
+                    .isEqualTo(origin);
         });
     }
 
@@ -320,11 +285,7 @@ class AuthConfigurationTest {
     // ============================================================
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "AUTH_MINIMUM_AGE_VERSION",
-        "AUTH_TERMS_VERSION",
-        "AUTH_PRIVACY_VERSION"
-    })
+    @ValueSource(strings = {"AUTH_MINIMUM_AGE_VERSION", "AUTH_TERMS_VERSION", "AUTH_PRIVACY_VERSION"})
     void 필수_약관_버전이_비어있으면_실패한다(String name) {
 
         설정_오류를_검증한다(name, "");
@@ -335,26 +296,28 @@ class AuthConfigurationTest {
     // ============================================================
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "KAKAO_CLIENT_ID",
-        "KAKAO_APP_ID",
-        "KAKAO_PRIMARY_ADMIN_KEY",
-        "KAKAO_REDIRECT_URI",
-        "KAKAO_WITHDRAWAL_DIGEST_SECRET"
-    })
+    @ValueSource(
+            strings = {
+                "KAKAO_CLIENT_ID",
+                "KAKAO_APP_ID",
+                "KAKAO_PRIMARY_ADMIN_KEY",
+                "KAKAO_REDIRECT_URI",
+                "KAKAO_WITHDRAWAL_DIGEST_SECRET"
+            })
     void 카카오_필수_설정이_비어있으면_실패한다(String name) {
 
         설정_오류를_검증한다(name, "");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "/callback",
-        "ftp://example.com/callback",
-        "https://",
-        "https://example.com/callback#fragment",
-        "https://user@example.com/callback"
-    })
+    @ValueSource(
+            strings = {
+                "/callback",
+                "ftp://example.com/callback",
+                "https://",
+                "https://example.com/callback#fragment",
+                "https://user@example.com/callback"
+            })
     void 잘못된_카카오_Redirect_URI이면_실패한다(String redirectUri) {
 
         설정_오류를_검증한다("KAKAO_REDIRECT_URI", redirectUri);
@@ -370,7 +333,6 @@ class AuthConfigurationTest {
 
         // when & then
         contextRunner(env).run(context -> {
-
             assertThat(context).hasNotFailed();
         });
     }
@@ -382,17 +344,13 @@ class AuthConfigurationTest {
     @Test
     void 탈퇴_식별값_키가_Base64_형식이_아니면_실패한다() {
 
-        설정_오류를_검증한다(
-            "KAKAO_WITHDRAWAL_DIGEST_SECRET",
-            "invalid-base64!");
+        설정_오류를_검증한다("KAKAO_WITHDRAWAL_DIGEST_SECRET", "invalid-base64!");
     }
 
     @Test
     void 탈퇴_식별값_키가_32바이트_미만이면_실패한다() {
 
-        설정_오류를_검증한다(
-            "KAKAO_WITHDRAWAL_DIGEST_SECRET",
-            SHORT_SECRET);
+        설정_오류를_검증한다("KAKAO_WITHDRAWAL_DIGEST_SECRET", SHORT_SECRET);
     }
 
     @Test
@@ -405,7 +363,6 @@ class AuthConfigurationTest {
 
         // when & then
         contextRunner(env).run(context -> {
-
             assertThat(context).hasNotFailed();
 
             assertThat(context).hasSingleBean(WithdrawalService.class);
@@ -450,7 +407,6 @@ class AuthConfigurationTest {
 
         // when & then
         contextRunner(env).run(context -> {
-
             assertThat(context).hasNotFailed();
 
             assertThat(context).hasSingleBean(JwtAccessTokenIssuer.class);
@@ -462,17 +418,18 @@ class AuthConfigurationTest {
     // ============================================================
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "AUTH_FRONTEND_ORIGIN",
-        "AUTH_MINIMUM_AGE_VERSION",
-        "AUTH_TERMS_VERSION",
-        "AUTH_PRIVACY_VERSION",
-        "KAKAO_CLIENT_ID",
-        "KAKAO_APP_ID",
-        "KAKAO_PRIMARY_ADMIN_KEY",
-        "KAKAO_REDIRECT_URI",
-        "KAKAO_WITHDRAWAL_DIGEST_SECRET"
-    })
+    @ValueSource(
+            strings = {
+                "AUTH_FRONTEND_ORIGIN",
+                "AUTH_MINIMUM_AGE_VERSION",
+                "AUTH_TERMS_VERSION",
+                "AUTH_PRIVACY_VERSION",
+                "KAKAO_CLIENT_ID",
+                "KAKAO_APP_ID",
+                "KAKAO_PRIMARY_ADMIN_KEY",
+                "KAKAO_REDIRECT_URI",
+                "KAKAO_WITHDRAWAL_DIGEST_SECRET"
+            })
     void 필수_환경변수가_누락되면_초기화에_실패한다(String name) {
 
         // given
@@ -482,11 +439,9 @@ class AuthConfigurationTest {
 
         // when & then
         contextRunner(env).run(context -> {
-
             assertThat(context).hasFailed();
 
-            assertThat(context.getStartupFailure())
-                .hasStackTraceContaining(name);
+            assertThat(context.getStartupFailure()).hasStackTraceContaining(name);
         });
     }
 
@@ -498,20 +453,13 @@ class AuthConfigurationTest {
     void 카카오_웹훅_검증기에_환경변수가_정상적으로_주입된다() {
 
         contextRunner(validEnvironment()).run(context -> {
-
             assertThat(context).hasNotFailed();
 
-            var validator = context.getBean(
-                KakaoUnlinkRequestValidator.class);
+            var validator = context.getBean(KakaoUnlinkRequestValidator.class);
 
-            var result = validator.validate(
-                "KakaoAK test-admin-key",
-                "123456",
-                "123",
-                "UNLINK_FROM_APPS");
+            var result = validator.validate("KakaoAK test-admin-key", "123456", "123", "UNLINK_FROM_APPS");
 
-            assertThat(result)
-                .isEqualTo(KakaoUnlinkRequestValidator.Result.VALID);
+            assertThat(result).isEqualTo(KakaoUnlinkRequestValidator.Result.VALID);
         });
     }
 
@@ -519,21 +467,13 @@ class AuthConfigurationTest {
     void 환경변수와_다른_어드민_키는_웹훅_검증에_실패한다() {
 
         contextRunner(validEnvironment()).run(context -> {
-
             assertThat(context).hasNotFailed();
 
-            var validator = context.getBean(
-                KakaoUnlinkRequestValidator.class);
+            var validator = context.getBean(KakaoUnlinkRequestValidator.class);
 
-            var result = validator.validate(
-                "KakaoAK wrong-key",
-                "123456",
-                "123",
-                "UNLINK_FROM_APPS");
+            var result = validator.validate("KakaoAK wrong-key", "123456", "123", "UNLINK_FROM_APPS");
 
-            assertThat(result)
-                .isEqualTo(
-                    KakaoUnlinkRequestValidator.Result.INVALID_AUTHORIZATION);
+            assertThat(result).isEqualTo(KakaoUnlinkRequestValidator.Result.INVALID_AUTHORIZATION);
         });
     }
 
@@ -545,15 +485,14 @@ class AuthConfigurationTest {
     void 카카오_설정_객체를_출력해도_인증_정보가_노출되지_않는다() {
 
         contextRunner(validEnvironment()).run(context -> {
-
             assertThat(context).hasNotFailed();
 
             var properties = context.getBean(KakaoAuthProperties.class);
 
             assertThat(properties.toString())
-                .doesNotContain("test-client-secret")
-                .doesNotContain("test-admin-key")
-                .doesNotContain(VALID_SECRET);
+                    .doesNotContain("test-client-secret")
+                    .doesNotContain("test-admin-key")
+                    .doesNotContain(VALID_SECRET);
         });
     }
 }

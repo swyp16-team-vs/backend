@@ -40,7 +40,6 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     """, nativeQuery = true)
     int deleteAuthoredPolls(@Param("memberId") long memberId, @Param("now") Instant now);
 
-
     // 30일 보관 기간이 지난 삭제 사연을 한 번에 최대 200건 삭제한다.
     // 한 트랜잭션에서 잠그는 사연 수를 제한하고 삭제 시각 순으로 처리한다.
     @Modifying
