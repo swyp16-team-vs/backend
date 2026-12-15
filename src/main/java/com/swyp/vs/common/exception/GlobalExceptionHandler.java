@@ -3,6 +3,7 @@ package com.swyp.vs.common.exception;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @RestControllerAdvice
@@ -54,6 +56,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         List<ValidationError> errors = e.getParameterValidationResults().stream()
                 .flatMap(result -> toValidationErrors(result).stream())
                 .toList();
+        return validationFailed(e, errors, headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(
+            TypeMismatchException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String field =
+                e instanceof MethodArgumentTypeMismatchException mismatch ? mismatch.getName() : e.getPropertyName();
+        List<ValidationError> errors = List.of(new ValidationError(field, "형식이 올바르지 않습니다."));
         return validationFailed(e, errors, headers, status, request);
     }
 

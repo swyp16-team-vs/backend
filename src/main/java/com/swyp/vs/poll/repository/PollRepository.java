@@ -1,10 +1,64 @@
 package com.swyp.vs.poll.repository;
 
+import com.swyp.vs.poll.domain.Category;
 import com.swyp.vs.poll.domain.Poll;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 public interface PollRepository extends JpaRepository<Poll, Long> {
 
     Optional<Poll> findBySlug(String slug);
+
+    /** (createdAt, id)가 기준보다 앞선 공개 사연을 최신순으로 조회한다. */
+    @Query("""
+            select p from Poll p
+            where p.visibility = com.swyp.vs.poll.domain.Visibility.PUBLIC
+              and p.category in :categories
+              and p.expiresAt > :expiresAfter
+              and (p.createdAt < :createdAt or (p.createdAt = :createdAt and p.id < :id))
+            order by p.createdAt desc, p.id desc
+            """)
+    List<Poll> findPublicPage(
+            Collection<Category> categories, Instant expiresAfter, Instant createdAt, Long id, Limit limit);
+
+    @Query("""
+            select count(p) from Poll p
+            where p.visibility = com.swyp.vs.poll.domain.Visibility.PUBLIC
+              and p.category in :categories
+              and p.expiresAt > :expiresAfter
+            """)
+    long countPublic(Collection<Category> categories, Instant expiresAfter);
+
+    @Query("""
+            select new com.swyp.vs.poll.repository.CategoryCount(p.category, count(p)) from Poll p
+            where p.visibility = com.swyp.vs.poll.domain.Visibility.PUBLIC
+              and p.expiresAt > :expiresAfter
+            group by p.category
+            """)
+    List<CategoryCount> countPublicByCategory(Instant expiresAfter);
+
+    /** 같은 카테고리, 다른 카테고리, 패스한 사연 순이며 각 단계 안에서는 최신순이다. */
+    @Query("""
+            select p from Poll p
+            where p.visibility = com.swyp.vs.poll.domain.Visibility.PUBLIC
+              and p.expiresAt > :now
+              and p.id not in :excludedIds
+              and (:memberId is null or p.authorId is null or p.authorId <> :memberId)
+              and (:deviceId is null or p.authorDeviceId is null or p.authorDeviceId <> :deviceId)
+            order by case when p.id in :passedIds then 2 when p.category = :category then 0 else 1 end,
+                     p.createdAt desc, p.id desc
+            """)
+    List<Poll> findNextCandidates(
+            Instant now,
+            Collection<Long> excludedIds,
+            Collection<Long> passedIds,
+            Category category,
+            Long memberId,
+            Long deviceId,
+            Limit limit);
 }
