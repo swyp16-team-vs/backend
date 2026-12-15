@@ -1,10 +1,13 @@
 package com.swyp.vs.poll.repository;
 
 import com.swyp.vs.poll.domain.AiVerdict;
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -73,4 +76,8 @@ public interface AiVerdictRepository extends JpaRepository<AiVerdict, Long> {
               and v.requestedAt <= :threshold
             """)
     int failExhaustedStalled(long pollId, int attempt, Instant threshold);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select v from AiVerdict v where v.pollId = :pollId")
+    Optional<AiVerdict> findByIdForUpdate(long pollId);
 }
