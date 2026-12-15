@@ -11,7 +11,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -43,7 +45,7 @@ public class AiCallService {
             throw new IllegalStateException("회원이 없습니다.");
         }
         Instant now = clock.instant();
-        Instant today = LocalDate.ofInstant(now, KST).atStartOfDay(KST).toInstant();
+        Instant today = startOfToday(now);
         long used = count(memberId, today, List.of(AiCallStatus.PENDING, AiCallStatus.READY));
         long failed = count(memberId, today, List.of(AiCallStatus.FAILED));
         if (used >= DAILY_LIMIT || failed >= DAILY_FAILURE_LIMIT) {
@@ -61,6 +63,23 @@ public class AiCallService {
     @Transactional
     public void fail(long callId) {
         calls.findById(callId).orElseThrow().fail();
+    }
+
+    /** 직전 전체 생성의 입력이 같으면 그 결과를 돌려준다. */
+    public Optional<String> findReusableResult(long memberId, byte[] inputHash) {
+        return calls.findFirstByMemberIdAndTypeAndStatusAndInputHashIsNotNullOrderByRequestedAtDescIdDesc(
+                        memberId, AiCallType.REASON, AiCallStatus.READY)
+                .filter(call -> Arrays.equals(call.getInputHash(), inputHash))
+                .map(AiCall::getResult);
+    }
+
+    public int remainingToday(long memberId) {
+        long used = count(memberId, startOfToday(clock.instant()), List.of(AiCallStatus.PENDING, AiCallStatus.READY));
+        return (int) Math.max(0, DAILY_LIMIT - used);
+    }
+
+    private static Instant startOfToday(Instant now) {
+        return LocalDate.ofInstant(now, KST).atStartOfDay(KST).toInstant();
     }
 
     private long count(long memberId, Instant from, List<AiCallStatus> statuses) {
