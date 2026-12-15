@@ -30,9 +30,4 @@ public class PollQueryService implements PollQuery {
                 poll.getVisibility().name(),
                 poll.getExpiresAt());
     }
-
-    @Override
-    public int countPublicPollsByAuthorId(long memberId) {
-        return Math.toIntExact(pollRepository.countPublicPollsByAuthorId(memberId));
-    }
 }

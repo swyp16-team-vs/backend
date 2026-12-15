@@ -11,7 +11,6 @@ import com.swyp.vs.member.dto.response.MyPollCountResponse;
 import com.swyp.vs.member.repository.ConsentRepository;
 import com.swyp.vs.member.repository.LevelRepository;
 import com.swyp.vs.member.repository.MemberRepository;
-import com.swyp.vs.poll.PollQuery;
 import com.swyp.vs.reward.RewardQuery;
 import java.time.Instant;
 import java.util.List;
@@ -34,7 +33,6 @@ public class MemberService implements MemberQuery {
     private final LevelRepository levels;
     private final NicknameGenerator nicknameGenerator;
     private final RewardQuery rewards;
-    private final PollQuery polls;
 
     /**
      * 카카오 회원번호로 기존 회원 조회한다.
@@ -195,9 +193,7 @@ public class MemberService implements MemberQuery {
      * 내가 쓴 사연 개수 조회하기
      */
     public MyPollCountResponse getMyPollCount(long memberId) {
-        int pollCount = polls.countPublicPollsByAuthorId(memberId);
-
-        return MyPollCountResponse.from(pollCount);
+        return MyPollCountResponse.from(members.countPublicPollsByAuthorId(memberId));
     }
 
     /**
