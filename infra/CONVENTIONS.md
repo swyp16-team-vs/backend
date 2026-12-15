@@ -11,11 +11,11 @@
 | 경로 | 용도 |
 | --- | --- |
 | `backend/infra/opentofu/` | OpenTofu 코드 |
+| `backend/infra/opentofu/common` | 운영/개발 공통 |
+| `backend/infra/opentofu/environment` | 운영/개발 별도 지정 |
 | `backend/infra/k3s/` | Kubernetes 설정 |
 | `backend/infra/scripts/` | 인프라 스크립트 |
 | `backend/.github/workflows/` | GitHub Actions |
-
-- 공통 리소스는 필요할 때 Module로 분리하고 과도한 분리와 불필요한 추상화는 지양
 
 ## [infra] OpenTofu
 
@@ -23,7 +23,24 @@
 - 변수에 `type`, `description`을 명시하고 환경별 설정값은 변수로 관리
 - 반복되는 값은 `variables` 또는 `locals`로 관리
 - State, Plan 및 민감정보 파일은 Git에서 제외
-- OpenTofu Apply 자동화 여부는 실제 구축 단계에서 결정
+- 개발 Root Module은 Local State를 사용하고 S3 Remote State를 구성하지 않음
+- dev와 main 브랜치는 환경별 설정 및 Local State를 분리
+- Local State는 저장소 밖의 안전한 위치에 별도 백업
+- `.terraform.lock.hcl` 및 민감정보가 없는 Example 변수 파일은 Git으로 추적
+- GitHub Actions에서 OpenTofu를 자동 실행하지 않음
+
+## [infra] 인증 및 State 관리
+
+- 개발 환경은 로컬 AWS CLI SSO 인증으로 OpenTofu 실행
+- AWS Provider는 AWS CLI 인증 체인을 사용하며 Profile, Access Key 및 인증정보를 코드에 하드코딩하지 않음
+- 개발과 운영은 각각 `dev`, `prod` Local Workspace를 사용해 State를 분리
+- State·Plan은 민감정보를 포함할 수 있으므로 Git에 커밋하지 않고 안전하게 백업
+
+## [infra] DNS
+
+- 개발 및 운영 DNS는 Cloudflare 콘솔에서 직접 관리
+- DNS Record와 Proxy 설정은 콘솔에서 관리하며 OpenTofu에 선언하지 않음
+- OpenTofu Cloudflare Provider를 사용하지 않음
 
 ## [infra] AWS
 
@@ -42,7 +59,7 @@
 
 ## [infra] CI/CD 및 이미지 관리
 
-- GitHub Actions 사용, AWS 인증은 OIDC 방식 사용 
+- GitHub Actions 사용. OpenTofu 자동 실행 및 AWS OIDC 구성은 현재 작업 범위에서 제외
 - `dev` 브랜치는 개발 환경, `main` 브랜치는 운영 환경과 연계
 - 개발 환경에서 검증된 이미지를 재빌드하지 않고 Digest를 유지해 운영 환경으로 승격
 - 이미지 승격 도구는 Skopeo 사용, ECR에는 Immutable Tag 정책 적용

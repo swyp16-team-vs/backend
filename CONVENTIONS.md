@@ -72,6 +72,8 @@ com.swyp.vs
 | 4 | `common`은 도메인을 참조하지 않음 | ArchUnit |
 | 5 | `admin`은 공개 인터페이스만 호출, 다른 도메인의 `admin` 참조 금지 | ArchUnit |
 
+순환이 생기는 조회는 필요한 쪽 모듈 루트에 `{Domain}...Reader` 인터페이스를 두고 상대 도메인이 구현한다 (`PollVoteReader`는 vote가 구현).
+
 계층 규칙도 ArchUnit으로 검증한다.
 
 ### 용어

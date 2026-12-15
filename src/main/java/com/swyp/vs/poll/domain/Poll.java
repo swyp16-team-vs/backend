@@ -99,4 +99,12 @@ public class Poll {
         poll.expiresAt = now.plus(duration.getDuration());
         return poll;
     }
+
+    public boolean isClosed(Instant now) {
+        return !now.isBefore(expiresAt);
+    }
+
+    public boolean isAuthoredBy(Long memberId, Long deviceId) {
+        return (memberId != null && memberId.equals(authorId)) || (deviceId != null && deviceId.equals(authorDeviceId));
+    }
 }
