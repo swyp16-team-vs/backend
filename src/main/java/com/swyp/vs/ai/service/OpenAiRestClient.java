@@ -6,7 +6,6 @@ import com.swyp.vs.ai.AiTextClient;
 import com.swyp.vs.ai.config.OpenAiProperties;
 import java.io.IOException;
 import java.net.http.HttpClient;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.MediaType;
@@ -27,8 +26,9 @@ public class OpenAiRestClient implements AiTextClient {
     public OpenAiRestClient(OpenAiProperties properties) {
         this.properties = properties;
 
-        var httpClient =
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+        var httpClient = HttpClient.newBuilder()
+                .connectTimeout(properties.connectTimeout())
+                .build();
         var requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(properties.timeout());
 

@@ -77,6 +77,15 @@ public interface AiVerdictRepository extends JpaRepository<AiVerdict, Long> {
             """)
     int failExhaustedStalled(long pollId, int attempt, Instant threshold);
 
+    /** 멈춘 수동 시도는 다시 부르지 않고 FAILED로 끝낸다. 남은 횟수가 있으면 사용자가 다시 요청할 수 있다. */
+    @Modifying
+    @Query("""
+            update AiVerdict v set v.status = com.swyp.vs.poll.domain.AiVerdictStatus.FAILED
+            where v.status = com.swyp.vs.poll.domain.AiVerdictStatus.PENDING
+              and v.manualAttempt = true and v.requestedAt <= :threshold
+            """)
+    int failStalledManual(Instant threshold);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from AiVerdict v where v.pollId = :pollId")
     Optional<AiVerdict> findByIdForUpdate(long pollId);

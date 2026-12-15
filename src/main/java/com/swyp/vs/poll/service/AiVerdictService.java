@@ -53,6 +53,12 @@ public class AiVerdictService {
                 .toList();
     }
 
+    /** 멈춘 수동 시도를 FAILED로 끝낸 건수 */
+    @Transactional
+    int failStalledManual(Duration timeout) {
+        return verdicts.failStalledManual(clock.instant().minus(timeout));
+    }
+
     /** 선점하면 true. 5회를 다 쓴 시도는 FAILED로 끝내고 false. 다른 인스턴스가 먼저 잡았어도 false. */
     @Transactional
     boolean claimStalled(StalledVerdict stalled, Duration timeout) {

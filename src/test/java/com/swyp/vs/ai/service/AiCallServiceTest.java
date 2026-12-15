@@ -94,6 +94,39 @@ class AiCallServiceTest {
         assertThatThrownBy(() -> aiCallService.reserveReason(ID, null)).isInstanceOf(BusinessException.class);
     }
 
+    /**
+     * 실패만 세면 실패 9건에서 동시 요청 2건이 모두 통과하고, 둘 다 실패해 하루 실패가 11건이 된다.
+     * 동시성 : 진행 중인 예약도 실패 상한에 함께 센다. (failureBudgetUsed = FAILED + PENDING)
+     */
+    @Test
+    void 동시에_요청해도_실패_상한_10회를_넘을_예약이_없다() throws Exception {
+        insertCalls(9, "FAILED", today());
+
+        var start = new CountDownLatch(1);
+        List<Future<ReasonCallSlot>> futures = new ArrayList<>();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < 2; i++) {
+                futures.add(executor.submit(() -> {
+                    start.await();
+                    return aiCallService.reserveReason(ID, null);
+                }));
+            }
+            start.countDown();
+        }
+
+        int succeeded = 0;
+        for (Future<ReasonCallSlot> future : futures) {
+            try {
+                future.get();
+                succeeded++;
+            } catch (ExecutionException exception) {
+                assertThat(exception.getCause()).isInstanceOf(BusinessException.class);
+            }
+        }
+        assertThat(succeeded).isEqualTo(1);
+        assertThat(callCount()).isEqualTo(10);
+    }
+
     @Test
     void 어제_KST_호출은_세지_않는다() {
         insertCalls(15, "READY", today().minusSeconds(1));

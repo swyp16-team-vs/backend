@@ -117,6 +117,7 @@ class OpenAiRestClientTest {
 
     private OpenAiRestClient client(String apiKey, Duration timeout) {
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
-        return new OpenAiRestClient(new OpenAiProperties(apiKey, "test-model", baseUrl, timeout));
+        return new OpenAiRestClient(
+                new OpenAiProperties(apiKey, "test-model", baseUrl, Duration.ofSeconds(3), timeout));
     }
 }
