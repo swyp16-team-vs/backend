@@ -2,12 +2,14 @@ package com.swyp.vs.poll.repository;
 
 import com.swyp.vs.poll.domain.Category;
 import com.swyp.vs.poll.domain.Poll;
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface PollRepository extends JpaRepository<Poll, Long> {
@@ -61,4 +63,9 @@ public interface PollRepository extends JpaRepository<Poll, Long> {
             Long memberId,
             Long deviceId,
             Limit limit);
+
+    /** 같은 사연에 대한 동시 요청을 순서대로 처리한다. 사연 행을 먼저, 판결 행을 나중에 잠근다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Poll p where p.slug = :slug")
+    Optional<Poll> findBySlugForUpdate(String slug);
 }
