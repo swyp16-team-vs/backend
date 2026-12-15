@@ -5,4 +5,7 @@ public interface AiTextClient {
 
     /** 스키마를 따르는 JSON 문자열을 돌려준다. 실패하면 {@link AiCallException}을 던진다. */
     String generateJson(AiPrompt prompt);
+
+    /** 결과에 함께 저장할 모델명 */
+    String model();
 }

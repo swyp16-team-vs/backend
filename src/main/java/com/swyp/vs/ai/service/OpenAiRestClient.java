@@ -46,6 +46,11 @@ public class OpenAiRestClient implements AiTextClient {
         return outputText(send(prompt));
     }
 
+    @Override
+    public String model() {
+        return properties.model();
+    }
+
     private ResponseBody send(AiPrompt prompt) {
         Map<String, Object> format =
                 Map.of("type", "json_schema", "name", prompt.schemaName(), "strict", true, "schema", prompt.schema());
