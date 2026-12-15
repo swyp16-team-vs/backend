@@ -23,16 +23,18 @@ backend/
 ## [infra] 명령어
 
 실제 작업 대상 Root Module 경로에서 실행한다.
+단 dev 브랜치는 workspace가 dev, main 브랜치는 workspace가 prod, common 디렉터리는 공통이므로 workspace는 default 이다.
 
 ```bash
 tofu fmt -recursive
 tofu fmt -check -recursive
 tofu init
-tofu workspace new dev
+# 작업 대상에 맞는 Workspace 선택 후 확인
+tofu workspace show
 tofu validate
 tofu plan
 ```
-
+최초 구축 시에만 `tofu workspace new <workspace명>`을 사용한다.
 인프라 전용 변경, 즉 infra 하위 디렉터리 수정 시 Gradle `spotlessApply`, `build`를 실행하지 않는다.
 
 ## [infra] 핵심 규칙
@@ -46,9 +48,10 @@ tofu plan
 ## [infra] 인증 및 State
 
 - 개발 환경은 로컬 AWS CLI SSO 인증으로 실행하고 Profile 및 인증정보를 코드에 고정하지 않음
-- 개발 State는 Local State로 관리하며 S3 Backend 및 별도 Backend 설정을 만들지 않음
+- OpenTofu는 Local Backend를 사용하며 S3 Remote Backend는 구성하지 않음
 - 환경별 설정과 State를 분리하고 State 파일은 저장소 밖 안전한 위치에 백업
 - GitHub Actions에서 OpenTofu를 자동 실행하지 않음
+- State, Plan 및 민감정보 파일은 Git 추적 대상에서 제외
 
 ## [infra] DNS
 

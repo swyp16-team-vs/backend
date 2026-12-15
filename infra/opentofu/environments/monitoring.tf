@@ -253,6 +253,13 @@ resource "aws_ssm_association" "cloudwatch_agent_install" {
     aws_ssm_parameter.cloudwatch_agent_metrics,
     aws_iam_role_policy.cloudwatch_agent_metrics,
   ]
+  # CloudWatch Agent 설정값 변경 시 Association을 재생성하여
+  # EC2에 변경된 설정을 다시 적용
+  lifecycle {
+    replace_triggered_by = [
+      aws_ssm_parameter.cloudwatch_agent_metrics.value
+    ]
+  }
 }
 
 # CloudWatch Agent가 CWAgent 네임스페이스만 기록하고 지정된 설정값만 읽도록 제한합니다.

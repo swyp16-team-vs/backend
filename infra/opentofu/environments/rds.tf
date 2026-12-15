@@ -34,11 +34,15 @@ resource "aws_db_instance" "mysql" {
 
   auto_minor_version_upgrade = false
   backup_retention_period    = var.rds_backup_retention_period
-  # 로컬 apply 테스트
-  deletion_protection = false
-  # 운영 배포 할때
-  #deletion_protection        = true
-  skip_final_snapshot = true
+ 
+  # 운영 적용 할때
+  # 운영 중 실수로 인한 삭제 방지
+  deletion_protection = true
+  # 삭제 시 최종 스냅샷 생성 - 수동으로 삭제 필수
+  skip_final_snapshot = false
+  # 최종 스냅샷 이름 지정
+  final_snapshot_identifier = "mysql-final"
+
 
   enabled_cloudwatch_logs_exports = ["error"]
 
