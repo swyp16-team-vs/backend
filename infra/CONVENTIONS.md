@@ -40,7 +40,6 @@
 
 - 개발 및 운영 DNS는 Cloudflare 콘솔에서 직접 관리
 - DNS Record와 Proxy 설정은 콘솔에서 관리하며 OpenTofu에 선언하지 않음
-- OpenTofu Cloudflare Provider를 사용하지 않음
 
 ## [infra] AWS
 
