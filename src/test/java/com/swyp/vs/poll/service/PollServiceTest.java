@@ -23,7 +23,7 @@ class PollServiceTest {
 
     @Test
     void 회원의_공개_사연_개수를_조회한다() {
-        given(polls.countPublicPollsByAuthorId(MEMBER_ID)).willReturn(3L);
+        given(polls.countPublicPollsByAuthorId(MEMBER_ID)).willReturn(3);
 
         int count = pollService.countPublicPollsByAuthorId(MEMBER_ID);
 
@@ -32,10 +32,12 @@ class PollServiceTest {
 
     @Test
     void 공개_사연이_없으면_0을_반환한다() {
-        given(polls.countPublicPollsByAuthorId(MEMBER_ID)).willReturn(0L);
+        given(polls.countPublicPollsByAuthorId(MEMBER_ID)).willReturn(0);
 
         int count = pollService.countPublicPollsByAuthorId(MEMBER_ID);
 
         assertThat(count).isZero();
     }
+
+
 }
