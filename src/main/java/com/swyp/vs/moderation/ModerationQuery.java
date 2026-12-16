@@ -6,12 +6,15 @@ import java.util.List;
 public interface ModerationQuery {
 
     /**
-     * 사연 등록 전 검사. 욕설과 혐오 표현, 의미 없는 내용이면 {@code BusinessException}을 던진다. AI 검사가 실패하거나 하루 상한을 넘으면 통과시키고
-     * 사유를 돌려준다. 외부 AI를 호출하므로 트랜잭션 밖에서 부른다.
+     * 사연 등록 전 검사. 욕설과 혐오 표현, 의미 없는 내용이면 {@code BusinessException}을 던진다.
+     * AI 검사가 실패하거나 하루 상한을 넘으면 통과시키고 사유를 돌려준다. 외부 AI를 호출하므로 트랜잭션 밖에서 부른다.
      *
      * @param reasonBodies 글쓴이가 확정한 이유 선택지 문구 (순서가 오류 필드 이름에 쓰인다)
      */
     RegistrationCheck checkForRegistration(long memberId, StoryText story, List<String> reasonBodies);
+
+    /** 개인정보 형식이 있는지 로컬에서만 확인한다. AI를 부르지 않는다. */
+    boolean hasPrivacyPattern(StoryText story, List<String> reasonBodies);
 
     /** 운영자 검토 대상으로 기록한다. 커밋 뒤 알림을 보낸다. 호출하는 쪽의 트랜잭션에 참여한다. */
     void queueForReview(long pollId, String slug, ReviewReason reason);

@@ -38,6 +38,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -86,13 +87,14 @@ class PollCreateServiceTest {
     @AfterEach
     void tearDown() {
         jdbc.update("delete from review");
+        jdbc.update("delete from server_event where member_id = ?", ID);
         jdbc.update("delete from poll where author_id = ?", ID);
         AiMemberFixture.delete(jdbc);
     }
 
     @Test
     void 사연과_이유와_PENDING_판결과_이벤트를_함께_저장하고_판결_생성을_요청한다() {
-        CreatePollResponse response = create(request());
+        CreatePollResponse response = create(key(), request()).response();
 
         assertThat(response.slug()).isNotBlank();
         assertThat(response.aiVerdictStatus()).isEqualTo(AiVerdictStatus.PENDING);
@@ -100,6 +102,7 @@ class PollCreateServiceTest {
         assertThat(response.reward()).isNull();
         assertThat(count("poll")).isEqualTo(1);
         assertThat(count("ai_verdict")).isEqualTo(1);
+        assertThat(count("server_event")).isEqualTo(1);
         assertThat(jdbc.queryForObject("select author_device_id from poll where author_id = ?", Long.class, ID))
                 .isEqualTo(ID);
         assertThat(applicationEvents.stream(AiVerdictRequested.class).count()).isEqualTo(1);
@@ -110,7 +113,7 @@ class PollCreateServiceTest {
 
     @Test
     void 양자택일_이유는_쪽마다_받은_순서로_저장하고_기타를_맨_뒤에_붙인다() {
-        create(request());
+        create(key(), request());
 
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select side, body, is_edited, display_order from reason_option order by side, display_order");
@@ -135,7 +138,7 @@ class PollCreateServiceTest {
                         new ReasonOptionInput(Side.COMMON, "바빴을 수 있어요", false),
                         new ReasonOptionInput(Side.COMMON, "먼저 연락하는 게 좋아요", null)));
 
-        create(request);
+        create(key(), request);
 
         assertThat(jdbc.queryForList("select display_order from reason_option where side = 'COMMON' order by 1"))
                 .extracting(row -> row.get("display_order"))
@@ -144,7 +147,7 @@ class PollCreateServiceTest {
 
     @Test
     void 이유가_없어도_등록하고_기타만_붙는다() {
-        create(requestWith(List.of()));
+        create(key(), requestWith(List.of()));
 
         assertThat(count("reason_option")).isEqualTo(2);
     }
@@ -158,11 +161,17 @@ class PollCreateServiceTest {
                 new ReasonOptionInput(Side.A, "3", false),
                 new ReasonOptionInput(Side.A, "4", false)));
 
-        assertThatThrownBy(() -> create(commonOnBinary))
+        assertThatThrownBy(() -> create(key(), commonOnBinary))
                 .satisfies(error -> assertCode(error, CommonErrorCode.COMMON_VALIDATION_FAILED));
-        assertThatThrownBy(() -> create(fourOnA))
+        assertThatThrownBy(() -> create(key(), fourOnA))
                 .satisfies(error -> assertCode(error, CommonErrorCode.COMMON_VALIDATION_FAILED));
         assertThat(count("poll")).isZero();
+    }
+
+    @Test
+    void 멱등_키가_UUID가_아니면_거절한다() {
+        assertThatThrownBy(() -> service.create(ID, ID, "not-a-uuid", request()))
+                .satisfies(error -> assertCode(error, CommonErrorCode.COMMON_VALIDATION_FAILED));
     }
 
     @Test
@@ -170,7 +179,7 @@ class PollCreateServiceTest {
         var request = new CreatePollRequest(
                 "씨발 점심", Category.DAILY, JudgeType.BINARY, PollDuration.HOURS_24, "짜장면", "짬뽕", "", List.of());
 
-        assertThatThrownBy(() -> create(request)).satisfies(error -> {
+        assertThatThrownBy(() -> create(key(), request)).satisfies(error -> {
             assertCode(error, ModerationErrorCode.MODERATION_PROFANITY_DETECTED);
             assertThat(((BusinessException) error).getErrors())
                     .extracting(e -> e.field())
@@ -185,7 +194,7 @@ class PollCreateServiceTest {
         var request = requestWith(List.of(
                 new ReasonOptionInput(Side.A, "괜찮은 이유", false), new ReasonOptionInput(Side.B, "병신 같은 이유", true)));
 
-        assertThatThrownBy(() -> create(request))
+        assertThatThrownBy(() -> create(key(), request))
                 .satisfies(error -> assertThat(((BusinessException) error).getErrors())
                         .extracting(e -> e.field())
                         .containsExactly("reasonOptions[1].body"));
@@ -195,7 +204,7 @@ class PollCreateServiceTest {
     void 의미_없는_내용이면_거절하고_저장하지_않는다() {
         answerMeaningless("{\"meaningless\":true}");
 
-        assertThatThrownBy(() -> create(request()))
+        assertThatThrownBy(() -> create(key(), request()))
                 .satisfies(error -> assertCode(error, ModerationErrorCode.MODERATION_MEANINGLESS_CONTENT));
         assertThat(count("poll")).isZero();
         assertThat(jdbc.queryForObject(
@@ -209,7 +218,7 @@ class PollCreateServiceTest {
                 .given(client)
                 .generateJson(argThat(prompt -> prompt != null && MEANINGLESS_SCHEMA.equals(prompt.schemaName())));
 
-        CreatePollResponse response = create(request());
+        CreatePollResponse response = create(key(), request()).response();
 
         assertThat(count("poll")).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from review where target_type = 'POLL'", Integer.class))
@@ -231,7 +240,7 @@ class PollCreateServiceTest {
                     LocalDateTime.ofInstant(LocalDate.now(KST).atStartOfDay(KST).toInstant(), ZoneOffset.UTC));
         }
 
-        CreatePollResponse response = create(request());
+        CreatePollResponse response = create(key(), request()).response();
 
         assertThat(count("poll")).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from review", Integer.class))
@@ -253,19 +262,64 @@ class PollCreateServiceTest {
                 "제 번호는 010-1234-5678이에요",
                 List.of());
 
-        CreatePollResponse response = create(request);
+        CreatePollResponse response = create(key(), request).response();
 
         assertThat(response.privacyWarning()).isTrue();
         assertThat(count("poll")).isEqualTo(1);
     }
 
     @Test
+    void 같은_키와_같은_본문을_다시_보내면_기존_사연을_돌려주고_AI도_다시_부르지_않는다() {
+        String key = key();
+        var first = create(key, request());
+
+        var second = create(key, request());
+
+        assertThat(second.replayed()).isTrue();
+        assertThat(second.response().slug()).isEqualTo(first.response().slug());
+        assertThat(second.response().reward()).isNull();
+        assertThat(count("poll")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from ai_call where type = 'TEXT_CHECK'", Integer.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void 재전송의_개인정보_경고도_같은_본문이면_같다() {
+        String key = key();
+        var request = new CreatePollRequest(
+                "연락처 공유할까요",
+                Category.DAILY,
+                JudgeType.BINARY,
+                PollDuration.HOURS_24,
+                "공유",
+                "비공개",
+                "010-1234-5678",
+                List.of());
+        create(key, request);
+
+        assertThat(create(key, request).response().privacyWarning()).isTrue();
+    }
+
+    @Test
+    void 같은_키에_다른_본문이_오면_422로_거절한다() {
+        String key = key();
+        create(key, request());
+
+        var different = new CreatePollRequest(
+                "다른 제목이에요", Category.DAILY, JudgeType.BINARY, PollDuration.HOURS_24, "짜장면", "짬뽕", "", List.of());
+
+        assertThatThrownBy(() -> create(key, different))
+                .satisfies(error -> assertCode(error, CommonErrorCode.COMMON_IDEMPOTENCY_KEY_REUSED));
+        assertThat(count("poll")).isEqualTo(1);
+    }
+
+    @Test
     void 하루_다섯_건까지만_등록하고_상한이면_AI_검사도_하지_않는다() {
         for (int i = 0; i < 5; i++) {
-            create(request());
+            create(key(), request());
         }
 
-        assertThatThrownBy(() -> create(request()))
+        assertThatThrownBy(() -> create(key(), request()))
                 .satisfies(error -> assertCode(error, PollErrorCode.POLL_DAILY_LIMIT_EXCEEDED));
         assertThat(count("poll")).isEqualTo(5);
         assertThat(jdbc.queryForObject("select count(*) from ai_call where type = 'TEXT_CHECK'", Integer.class))
@@ -275,7 +329,7 @@ class PollCreateServiceTest {
     @Test
     void 어제_KST에_등록한_사연은_하루_상한에_세지_않는다() {
         for (int i = 0; i < 5; i++) {
-            create(request());
+            create(key(), request());
         }
         jdbc.update(
                 "update poll set created_at = ?, expires_at = ? where author_id = ?",
@@ -285,7 +339,7 @@ class PollCreateServiceTest {
                         LocalDate.now(KST).atStartOfDay(KST).toInstant().plusSeconds(3600), ZoneOffset.UTC),
                 ID);
 
-        assertThat(create(request()).slug()).isNotBlank();
+        assertThat(create(key(), request()).response().slug()).isNotBlank();
     }
 
     /**
@@ -294,7 +348,7 @@ class PollCreateServiceTest {
     @Test
     void 같은_회원이_동시에_등록해도_하루_다섯_건을_넘지_않는다() throws Exception {
         int threads = 8;
-        List<Object> outcomes = runConcurrently(threads, index -> create(request()));
+        List<Object> outcomes = runConcurrently(threads, index -> create(key(), request()));
 
         long succeeded = outcomes.stream()
                 .filter(outcome -> !(outcome instanceof Throwable))
@@ -303,11 +357,33 @@ class PollCreateServiceTest {
         assertThat(outcomes.stream().filter(outcome -> outcome instanceof Throwable))
                 .allSatisfy(error -> assertCode((Throwable) error, PollErrorCode.POLL_DAILY_LIMIT_EXCEEDED));
         assertThat(count("poll")).isEqualTo(5);
+        assertThat(count("server_event")).isEqualTo(5);
         assertThat(count("ai_verdict")).isEqualTo(5);
     }
 
-    private CreatePollResponse create(CreatePollRequest request) {
-        return service.create(ID, ID, request);
+    /** 동시성 : 같은 키로 동시에 보내도 사연은 한 건이고 모두 같은 slug를 받는다. */
+    @Test
+    void 같은_키로_동시에_보내도_사연은_한_건이다() throws Exception {
+        String key = key();
+        List<Object> outcomes = runConcurrently(6, index -> create(key, request()));
+
+        assertThat(outcomes).noneMatch(outcome -> outcome instanceof Throwable);
+        assertThat(outcomes.stream()
+                        .map(outcome ->
+                                ((PollCreateService.Result) outcome).response().slug())
+                        .distinct())
+                .hasSize(1);
+        assertThat(count("poll")).isEqualTo(1);
+        assertThat(count("server_event")).isEqualTo(1);
+        assertThat(applicationEvents.stream(AiVerdictRequested.class).count()).isEqualTo(1);
+    }
+
+    private PollCreateService.Result create(String key, CreatePollRequest request) {
+        return service.create(ID, ID, key, request);
+    }
+
+    private static String key() {
+        return UUID.randomUUID().toString();
     }
 
     private static CreatePollRequest request() {
@@ -348,6 +424,8 @@ class PollCreateServiceTest {
                         "select count(*) from reason_option r join poll p on p.id = r.poll_id where p.author_id = ?",
                         Integer.class,
                         ID);
+            case "server_event" ->
+                jdbc.queryForObject("select count(*) from server_event where member_id = ?", Integer.class, ID);
             case "ai_call" ->
                 jdbc.queryForObject("select count(*) from ai_call where member_id = ?", Integer.class, ID);
             default -> throw new IllegalArgumentException(table);

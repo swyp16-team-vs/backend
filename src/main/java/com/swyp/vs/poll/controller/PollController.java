@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -39,12 +40,16 @@ public class PollController {
     private final PollBrowseService pollBrowseService;
     private final PollCreateService pollCreateService;
 
-    /** 로그인. */
+    /** 로그인. 같은 Idempotency-Key로 다시 보내면 기존 사연을 같은 201로 돌려준다. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<CreatePollResponse> createPoll(
-            @LoginUser AuthenticatedMember member, @Valid @RequestBody CreatePollRequest request) {
-        return ApiResponse.of(pollCreateService.create(member.memberId(), member.deviceId(), request));
+            @LoginUser AuthenticatedMember member,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @Valid @RequestBody CreatePollRequest request) {
+        return ApiResponse.of(pollCreateService
+                .create(member.memberId(), member.deviceId(), idempotencyKey, request)
+                .response());
     }
 
     @GetMapping

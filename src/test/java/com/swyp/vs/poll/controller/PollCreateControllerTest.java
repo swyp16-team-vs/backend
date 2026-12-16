@@ -19,6 +19,7 @@ import com.swyp.vs.poll.domain.JudgeType;
 import com.swyp.vs.poll.dto.response.CreatePollResponse;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.service.PollCreateService;
+import com.swyp.vs.poll.service.PollCreateService.Result;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 class PollCreateControllerTest {
 
     private static final String URL = "/api/v1/polls";
+    private static final String KEY = "5b0c3f0e-8a47-4d1b-9c52-3e6f1a7d2b90";
     private static final String BODY = """
             {
               "title": "오늘 점심 뭐 먹을까요?",
@@ -70,21 +72,26 @@ class PollCreateControllerTest {
 
     @Test
     void 등록하면_201과_slug를_돌려주고_사연_id와_보상은_담지_않는다() throws Exception {
-        when(service.create(eq(1L), eq(2L), any()))
-                .thenReturn(new CreatePollResponse(
-                        "k3JfQ9xYp2LmVb7TnA4sWe",
-                        "오늘 점심 뭐 먹을까요?",
-                        Category.DAILY,
-                        JudgeType.BINARY,
-                        "짜장면",
-                        "짬뽕",
-                        "",
-                        Instant.parse("2026-12-08T09:00:00Z"),
-                        AiVerdictStatus.PENDING,
-                        false,
-                        null));
+        when(service.create(eq(1L), eq(2L), eq(KEY), any()))
+                .thenReturn(new Result(
+                        new CreatePollResponse(
+                                "k3JfQ9xYp2LmVb7TnA4sWe",
+                                "오늘 점심 뭐 먹을까요?",
+                                Category.DAILY,
+                                JudgeType.BINARY,
+                                "짜장면",
+                                "짬뽕",
+                                "",
+                                Instant.parse("2026-12-08T09:00:00Z"),
+                                AiVerdictStatus.PENDING,
+                                false,
+                                null),
+                        false));
 
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(post(URL)
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.slug").value("k3JfQ9xYp2LmVb7TnA4sWe"))
                 .andExpect(jsonPath("$.data.aiVerdictStatus").value("PENDING"))
@@ -95,13 +102,23 @@ class PollCreateControllerTest {
     }
 
     @Test
+    void 멱등_키_헤더가_없으면_400() throws Exception {
+        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON_VALIDATION_FAILED"));
+    }
+
+    @Test
     void 필수_값이_없거나_길이가_넘으면_필드_오류를_돌려준다() throws Exception {
         String body = """
                 {"title": "가", "category": "DAILY", "judgeType": "BINARY", "duration": "HOURS_24",
                  "optionA": "짜장면", "optionB": "", "reasonOptions": []}
                 """;
 
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body))
+        mockMvc.perform(post(URL)
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON_VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors[?(@.field == 'title')]").isNotEmpty())
@@ -115,35 +132,47 @@ class PollCreateControllerTest {
                 + " \"duration\": \"HOURS_24\", \"optionA\": \"a\", \"optionB\": \"b\", \"reasonOptions\": ["
                 + String.join(",", java.util.Collections.nCopies(7, reason)) + "]}";
 
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body))
+        mockMvc.perform(post(URL)
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("reasonOptions"));
     }
 
     @Test
     void 알_수_없는_카테고리는_400() throws Exception {
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY.replace("DAILY", "UNKNOWN")))
+        mockMvc.perform(post(URL)
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("DAILY", "UNKNOWN")))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void 하루_상한을_넘으면_429() throws Exception {
-        when(service.create(eq(1L), eq(2L), any()))
+        when(service.create(eq(1L), eq(2L), eq(KEY), any()))
                 .thenThrow(new BusinessException(PollErrorCode.POLL_DAILY_LIMIT_EXCEEDED));
 
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(post(URL)
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("POLL_DAILY_LIMIT_EXCEEDED"));
     }
 
     @Test
     void 욕설이면_400과_문제_필드를_알린다() throws Exception {
-        when(service.create(eq(1L), eq(2L), any()))
+        when(service.create(eq(1L), eq(2L), eq(KEY), any()))
                 .thenThrow(new BusinessException(
                         ModerationErrorCode.MODERATION_PROFANITY_DETECTED,
                         List.of(new ValidationError("title", "욕설이나 혐오 표현이 들어 있어요"))));
 
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(post(URL)
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MODERATION_PROFANITY_DETECTED"))
                 .andExpect(jsonPath("$.errors[0].field").value("title"));

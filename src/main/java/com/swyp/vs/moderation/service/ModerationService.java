@@ -62,7 +62,8 @@ public class ModerationService implements ModerationQuery {
         };
     }
 
-    private boolean hasPrivacyPattern(StoryText story, List<String> reasonBodies) {
+    @Override
+    public boolean hasPrivacyPattern(StoryText story, List<String> reasonBodies) {
         return fields(story, reasonBodies).values().stream().anyMatch(PiiPatterns::containsPii);
     }
 
