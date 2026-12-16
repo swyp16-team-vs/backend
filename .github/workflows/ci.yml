@@ -5,7 +5,7 @@ on:
     branches: [dev, main]
   # dev는 직접 push하므로 사전 차단 없이 push 후 검증
   push:
-    branches: [dev]
+    branches: [main]
 
 permissions:
   contents: read
