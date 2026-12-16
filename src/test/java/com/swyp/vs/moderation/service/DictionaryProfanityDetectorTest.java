@@ -25,6 +25,7 @@ class DictionaryProfanityDetectorTest {
                 "병신 년아",
                 "병신년아",
                 "시발점 말고 시발 진짜",
+                "다시 발송 시 발",
             })
     void 욕설과_혐오_표현은_변형해_써도_감지한다(String text) {
         assertThat(detector.detect(text)).isTrue();
@@ -40,6 +41,9 @@ class DictionaryProfanityDetectorTest {
                 "책을 보지 않고 잤어요",
                 "시발점에서 출발할까요",
                 "시발역 근처 카페",
+                "다시 발송해 주세요",
+                "혹시 발생할 문제",
+                "3시 발표",
                 "",
             })
     void 일상어는_감지하지_않는다(String text) {

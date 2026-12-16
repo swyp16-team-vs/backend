@@ -66,8 +66,12 @@ public class AiCallService implements TextCheckAiCalls {
             throw new IllegalStateException("회원이 없습니다.");
         }
         Instant now = clock.instant();
+        // 실패한 호출도 실제로 나간 요청이므로 상한에 센다.
         long used = calls.countSince(
-                memberId, AiCallType.TEXT_CHECK, List.of(AiCallStatus.PENDING, AiCallStatus.READY), startOfToday(now));
+                memberId,
+                AiCallType.TEXT_CHECK,
+                List.of(AiCallStatus.PENDING, AiCallStatus.READY, AiCallStatus.FAILED),
+                startOfToday(now));
         if (used >= limits.textCheckDailyLimit()) {
             return OptionalLong.empty();
         }

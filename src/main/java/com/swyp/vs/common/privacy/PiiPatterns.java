@@ -7,7 +7,7 @@ public final class PiiPatterns {
 
     public static final String MASK = "[개인정보]";
 
-    private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+    private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern CARD =
             Pattern.compile("(?<!\\d)(?:(?:\\d{4}[- ]?){3}\\d{4}|3[47]\\d{2}[- ]?\\d{6}[- ]?\\d{5})(?!\\d)");
     private static final Pattern RESIDENT_NUMBER = Pattern.compile("(?<!\\d)\\d{6}[- ]?[1-8]\\d{6}(?!\\d)");

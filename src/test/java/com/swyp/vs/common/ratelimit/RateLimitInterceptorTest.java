@@ -1,5 +1,6 @@
 package com.swyp.vs.common.ratelimit;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -62,6 +63,12 @@ class RateLimitInterceptorTest {
         for (int i = 0; i < 5; i++) {
             mockMvc.perform(get("/limited")).andExpect(status().isOk());
         }
+    }
+
+    @Test
+    void 버킷을_지우는_시간보다_긴_기간은_설정할_수_없다() {
+        assertThatThrownBy(() -> new RateLimitProperties.Rule(1, Duration.ofHours(2)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private static MockMvc mockMvc(boolean enabled) {

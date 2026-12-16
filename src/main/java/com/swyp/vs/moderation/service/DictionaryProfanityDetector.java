@@ -7,14 +7,18 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 /**
  * 사전 단어가 정규화한 문장 안에 있는지 본다. 정규화는 호환 분해(NFKD) 후 소문자로 바꾸고 글자가 아닌 문자(공백, 기호, 숫자)를 지운다. 그래서 "시 발",
  * "시.발", "ㅅㅂ" 같은 변형도 잡는다.
+ *
+ * <p>띄어 쓴 욕설은 일치 구간이 어절의 처음과 끝에 맞을 때만 잡는다. 그래야 "다시 발송" 같은 정상 문장이 걸리지 않는다. 대신 띄어 쓰고 뒤에 말을 붙인 "씨 발놈"은 놓친다.
  *
  * <p>일상어와 겹치는 단어는 사전의 제외 목록(`!`)에 두는데, 제외는 공백으로 나뉜 한 덩어리 안에서만 한다. 문장 전체에서 지우면 "시발 점심"처럼 띄어 쓴 욕설이
  * 제외 단어와 이어 붙어 함께 사라진다. 제외 목록에는 욕설에 붙여 쓰는 말(예: 병신년아)을 넣지 않는다.
@@ -55,16 +59,34 @@ public class DictionaryProfanityDetector implements ProfanityDetector {
     @Override
     public boolean detect(String text) {
         StringBuilder joined = new StringBuilder(text.length());
+        List<String> chunks = new ArrayList<>();
+        Set<Integer> boundaries = new HashSet<>();
+        boundaries.add(0);
         for (String chunk : text.split("\\s+")) {
             String normalized = normalize(chunk);
             for (String allow : allowed) {
                 normalized = normalized.replace(allow, "");
             }
+            chunks.add(normalized);
             joined.append(normalized);
+            boundaries.add(joined.length());
         }
-        String normalized = joined.toString();
         for (String word : words) {
-            if (!word.isEmpty() && normalized.contains(word)) {
+            if (word.isEmpty()) {
+                continue;
+            }
+            if (chunks.stream().anyMatch(chunk -> chunk.contains(word))
+                    || spacedOut(joined.toString(), word, boundaries)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 여러 덩어리에 걸친 일치는 덩어리의 처음에서 시작해 끝에서 끝날 때만 띄어 쓴 욕설로 본다. */
+    private static boolean spacedOut(String joined, String word, Set<Integer> boundaries) {
+        for (int from = joined.indexOf(word); from >= 0; from = joined.indexOf(word, from + 1)) {
+            if (boundaries.contains(from) && boundaries.contains(from + word.length())) {
                 return true;
             }
         }

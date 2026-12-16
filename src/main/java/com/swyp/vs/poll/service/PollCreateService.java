@@ -53,8 +53,17 @@ public class PollCreateService {
             return replayed(replay.get(), story, reasonBodies);
         }
 
-        registrar.checkDailyLimit(memberId);
-        RegistrationCheck check = moderation.checkForRegistration(memberId, story, reasonBodies);
+        RegistrationCheck check;
+        try {
+            registrar.checkDailyLimit(memberId);
+            check = moderation.checkForRegistration(memberId, story, reasonBodies);
+        } catch (BusinessException rejection) {
+            // 첫 조회 뒤에 같은 요청이 먼저 저장됐으면 거절하지 않고 그 사연을 돌려준다.
+            return registrar
+                    .findReplay(storedKey, requestHash)
+                    .map(registered -> replayed(registered, story, reasonBodies))
+                    .orElseThrow(() -> rejection);
+        }
         try {
             Registered registered =
                     registrar.register(memberId, deviceId, storedKey, requestHash, request, check.reviewReason());

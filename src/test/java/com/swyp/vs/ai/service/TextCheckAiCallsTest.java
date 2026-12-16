@@ -57,6 +57,14 @@ class TextCheckAiCallsTest {
     }
 
     @Test
+    void 실패한_검사도_하루_상한에_센다() {
+        insertCalls(9, "TEXT_CHECK", "READY", today());
+        insertCalls(1, "TEXT_CHECK", "FAILED", today());
+
+        assertThat(textCheckAiCalls.reserve(ID)).isEmpty();
+    }
+
+    @Test
     void 이유_생성_기록은_검사_상한에_세지_않는다() {
         insertCalls(15, "REASON", "READY", today());
 
