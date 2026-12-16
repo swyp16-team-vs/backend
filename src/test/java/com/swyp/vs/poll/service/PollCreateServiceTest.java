@@ -3,15 +3,23 @@ package com.swyp.vs.poll.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.ai.AiCallException;
+import com.swyp.vs.ai.AiPrompt;
 import com.swyp.vs.ai.AiTextClient;
 import com.swyp.vs.ai.service.AiMemberFixture;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.CommonErrorCode;
 import com.swyp.vs.common.exception.ErrorCode;
+import com.swyp.vs.common.notification.AlertNotifier;
 import com.swyp.vs.moderation.exception.ModerationErrorCode;
 import com.swyp.vs.poll.domain.AiVerdictRequested;
 import com.swyp.vs.poll.domain.AiVerdictStatus;
@@ -52,6 +60,7 @@ class PollCreateServiceTest {
 
     private static final long ID = AiMemberFixture.ID;
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    private static final String MEANINGLESS_SCHEMA = "meaningless_check";
 
     @Autowired
     private PollCreateService service;
@@ -65,15 +74,18 @@ class PollCreateServiceTest {
     @MockitoBean
     private AiTextClient client;
 
+    @MockitoBean
+    private AlertNotifier notifier;
+
     @BeforeEach
     void setUp() {
         AiMemberFixture.create(jdbc);
-        // 비동기 판결 생성이 테스트에 끼어들지 않게 AI 호출을 실패시킨다.
-        willThrow(new AiCallException("not for this test", false)).given(client).generateJson(any());
+        answerMeaningless("{\"meaningless\":false}");
     }
 
     @AfterEach
     void tearDown() {
+        jdbc.update("delete from review");
         jdbc.update("delete from poll where author_id = ?", ID);
         AiMemberFixture.delete(jdbc);
     }
@@ -91,6 +103,9 @@ class PollCreateServiceTest {
         assertThat(jdbc.queryForObject("select author_device_id from poll where author_id = ?", Long.class, ID))
                 .isEqualTo(ID);
         assertThat(applicationEvents.stream(AiVerdictRequested.class).count()).isEqualTo(1);
+        // AI 검사가 통과하면 검토 대상이 아니다.
+        assertThat(jdbc.queryForObject("select count(*) from review", Integer.class))
+                .isZero();
     }
 
     @Test
@@ -151,7 +166,7 @@ class PollCreateServiceTest {
     }
 
     @Test
-    void 욕설이면_거절하고_아무것도_저장하지_않는다() {
+    void 욕설이면_거절하고_AI도_호출하지_않고_아무것도_저장하지_않는다() {
         var request = new CreatePollRequest(
                 "씨발 점심", Category.DAILY, JudgeType.BINARY, PollDuration.HOURS_24, "짜장면", "짬뽕", "", List.of());
 
@@ -162,6 +177,7 @@ class PollCreateServiceTest {
                     .containsExactly("title");
         });
         assertThat(count("poll")).isZero();
+        assertThat(count("ai_call")).isZero();
     }
 
     @Test
@@ -173,6 +189,56 @@ class PollCreateServiceTest {
                 .satisfies(error -> assertThat(((BusinessException) error).getErrors())
                         .extracting(e -> e.field())
                         .containsExactly("reasonOptions[1].body"));
+    }
+
+    @Test
+    void 의미_없는_내용이면_거절하고_저장하지_않는다() {
+        answerMeaningless("{\"meaningless\":true}");
+
+        assertThatThrownBy(() -> create(request()))
+                .satisfies(error -> assertCode(error, ModerationErrorCode.MODERATION_MEANINGLESS_CONTENT));
+        assertThat(count("poll")).isZero();
+        assertThat(jdbc.queryForObject(
+                        "select status from ai_call where member_id = ? and type = 'TEXT_CHECK'", String.class, ID))
+                .isEqualTo("READY");
+    }
+
+    @Test
+    void AI_검사가_실패하면_등록하고_검토_대상으로_기록해_slug와_사유만_알린다() {
+        willThrow(new AiCallException("timeout", true))
+                .given(client)
+                .generateJson(argThat(prompt -> prompt != null && MEANINGLESS_SCHEMA.equals(prompt.schemaName())));
+
+        CreatePollResponse response = create(request());
+
+        assertThat(count("poll")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from review where target_type = 'POLL'", Integer.class))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "select status from ai_call where member_id = ? and type = 'TEXT_CHECK'", String.class, ID))
+                .isEqualTo("FAILED");
+        verify(notifier, timeout(3000)).send(contains(response.slug()));
+        verify(notifier, timeout(3000))
+                .send(argThat(message -> !message.contains("오늘 점심") && !message.contains("짜장면")));
+    }
+
+    @Test
+    void AI_검사_하루_상한을_넘으면_AI를_부르지_않고_등록해_검토_대상으로_기록한다() {
+        for (int i = 0; i < 10; i++) {
+            jdbc.update(
+                    "insert into ai_call (member_id, type, status, requested_at) values (?, 'TEXT_CHECK', 'READY', ?)",
+                    ID,
+                    LocalDateTime.ofInstant(LocalDate.now(KST).atStartOfDay(KST).toInstant(), ZoneOffset.UTC));
+        }
+
+        CreatePollResponse response = create(request());
+
+        assertThat(count("poll")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from review", Integer.class))
+                .isEqualTo(1);
+        verify(client, never())
+                .generateJson(argThat(prompt -> prompt != null && MEANINGLESS_SCHEMA.equals(prompt.schemaName())));
+        verify(notifier, timeout(3000)).send(contains(response.slug()));
     }
 
     @Test
@@ -194,7 +260,7 @@ class PollCreateServiceTest {
     }
 
     @Test
-    void 하루_다섯_건까지만_등록한다() {
+    void 하루_다섯_건까지만_등록하고_상한이면_AI_검사도_하지_않는다() {
         for (int i = 0; i < 5; i++) {
             create(request());
         }
@@ -202,6 +268,8 @@ class PollCreateServiceTest {
         assertThatThrownBy(() -> create(request()))
                 .satisfies(error -> assertCode(error, PollErrorCode.POLL_DAILY_LIMIT_EXCEEDED));
         assertThat(count("poll")).isEqualTo(5);
+        assertThat(jdbc.queryForObject("select count(*) from ai_call where type = 'TEXT_CHECK'", Integer.class))
+                .isEqualTo(5);
     }
 
     @Test
@@ -253,6 +321,20 @@ class PollCreateServiceTest {
                 "오늘 점심 뭐 먹을까요?", Category.DAILY, JudgeType.BINARY, PollDuration.HOURS_24, "짜장면", "짬뽕", "", reasons);
     }
 
+    /** 의미 없는 내용 검사에는 json을 돌려주고, 판결 생성처럼 다른 호출은 실패시켜 비동기 처리가 테스트에 끼어들지 않게 한다. */
+    private void answerMeaningless(String json) {
+        // given(...)으로 다시 스터빙하면 앞선 스텁이 null 인자로 한 번 실행되므로 willAnswer().given() 형태를 쓴다.
+        willAnswer(invocation -> {
+                    AiPrompt prompt = invocation.getArgument(0);
+                    if (MEANINGLESS_SCHEMA.equals(prompt.schemaName())) {
+                        return json;
+                    }
+                    throw new AiCallException("not for this test", false);
+                })
+                .given(client)
+                .generateJson(any());
+    }
+
     private int count(String table) {
         return switch (table) {
             case "poll" -> jdbc.queryForObject("select count(*) from poll where author_id = ?", Integer.class, ID);
@@ -266,6 +348,8 @@ class PollCreateServiceTest {
                         "select count(*) from reason_option r join poll p on p.id = r.poll_id where p.author_id = ?",
                         Integer.class,
                         ID);
+            case "ai_call" ->
+                jdbc.queryForObject("select count(*) from ai_call where member_id = ?", Integer.class, ID);
             default -> throw new IllegalArgumentException(table);
         };
     }

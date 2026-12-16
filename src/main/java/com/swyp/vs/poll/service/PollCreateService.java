@@ -12,7 +12,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** 사연 등록. 순서는 입력 검증, 텍스트 검사, 쓰기 트랜잭션이다. */
+/** 사연 등록. 순서는 입력 검증, 텍스트 검사, 쓰기 트랜잭션이다. 텍스트 검사가 외부 AI를 최대 10초 기다리므로 이 서비스에는 트랜잭션을 걸지 않는다. */
 @Service
 @RequiredArgsConstructor
 public class PollCreateService {
@@ -27,8 +27,8 @@ public class PollCreateService {
                 request.reasonOptions().stream().map(ReasonOptionInput::body).toList();
 
         registrar.checkDailyLimit(memberId);
-        RegistrationCheck check = moderation.checkForRegistration(story, reasonBodies);
-        Poll poll = registrar.register(memberId, deviceId, request);
+        RegistrationCheck check = moderation.checkForRegistration(memberId, story, reasonBodies);
+        Poll poll = registrar.register(memberId, deviceId, request, check.reviewReason());
         return CreatePollResponse.from(poll, AiVerdictStatus.PENDING, check.privacyWarning());
     }
 }

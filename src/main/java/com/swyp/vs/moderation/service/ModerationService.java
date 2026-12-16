@@ -4,15 +4,23 @@ import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.ValidationError;
 import com.swyp.vs.common.privacy.PiiPatterns;
 import com.swyp.vs.moderation.ModerationQuery;
+import com.swyp.vs.moderation.domain.Review;
+import com.swyp.vs.moderation.domain.ReviewQueued;
+import com.swyp.vs.moderation.domain.ReviewTargetType;
 import com.swyp.vs.moderation.exception.ModerationErrorCode;
+import com.swyp.vs.moderation.repository.ReviewRepository;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
-/** 입력 검사. 검사한 문장은 저장하거나 로그에 남기지 않는다. */
+/** 입력 검사. 검사한 문장은 저장하거나 로그에 남기지 않는다. 외부 AI 호출이 있어 이 서비스에는 트랜잭션을 걸지 않는다. */
 @Service
 @RequiredArgsConstructor
 public class ModerationService implements ModerationQuery {
@@ -20,6 +28,10 @@ public class ModerationService implements ModerationQuery {
     private static final String PROFANITY_MESSAGE = "욕설이나 혐오 표현이 들어 있어요";
 
     private final ProfanityDetector profanity;
+    private final MeaninglessContentChecker meaningless;
+    private final ReviewRepository reviews;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
 
     /** 사전 검사 API. 필드마다 욕설과 개인정보 형식을 확인한다. AI는 부르지 않는다. */
     public List<FieldResult> check(List<FieldText> texts) {
@@ -30,7 +42,7 @@ public class ModerationService implements ModerationQuery {
     }
 
     @Override
-    public RegistrationCheck checkForRegistration(StoryText story, List<String> reasonBodies) {
+    public RegistrationCheck checkForRegistration(long memberId, StoryText story, List<String> reasonBodies) {
         List<ValidationError> profane = new ArrayList<>();
         fields(story, reasonBodies).forEach((field, text) -> {
             if (profanity.detect(text)) {
@@ -41,11 +53,24 @@ public class ModerationService implements ModerationQuery {
             throw new BusinessException(ModerationErrorCode.MODERATION_PROFANITY_DETECTED, profane);
         }
 
-        return new RegistrationCheck(hasPrivacyPattern(story, reasonBodies));
+        boolean privacyWarning = hasPrivacyPattern(story, reasonBodies);
+        return switch (meaningless.check(memberId, story)) {
+            case MEANINGLESS -> throw new BusinessException(ModerationErrorCode.MODERATION_MEANINGLESS_CONTENT);
+            case MEANINGFUL -> new RegistrationCheck(privacyWarning, null);
+            case LIMIT_EXCEEDED -> new RegistrationCheck(privacyWarning, ReviewReason.AI_LIMIT_EXCEEDED);
+            case FAILED -> new RegistrationCheck(privacyWarning, ReviewReason.AI_FAILED);
+        };
     }
 
-    private static boolean hasPrivacyPattern(StoryText story, List<String> reasonBodies) {
+    private boolean hasPrivacyPattern(StoryText story, List<String> reasonBodies) {
         return fields(story, reasonBodies).values().stream().anyMatch(PiiPatterns::containsPii);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void queueForReview(long pollId, String slug, ReviewReason reason) {
+        reviews.save(Review.queue(ReviewTargetType.POLL, pollId, clock.instant()));
+        events.publishEvent(new ReviewQueued(slug, reason.description()));
     }
 
     private static Map<String, String> fields(StoryText story, List<String> reasonBodies) {

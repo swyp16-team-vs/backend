@@ -64,3 +64,6 @@ vs:
   ai:
     daily-limit: 15
     daily-failure-limit: 10
+    text-check-daily-limit: 10
+  alert:
+    slack-webhook-url: "${SLACK_WEBHOOK_URL:}"
