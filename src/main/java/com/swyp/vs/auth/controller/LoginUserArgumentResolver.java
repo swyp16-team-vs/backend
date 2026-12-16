@@ -38,6 +38,7 @@ public class LoginUserArgumentResolver implements HandlerMethodArgumentResolver 
     /**
      * authorization 헤더의 Bearer 토큰을 검증, 회원이 존재하는지 확인
      * 두 검증을 통과 -> 회원ID 와 기기ID를 컨트롤러 인자에 주입
+     * 헤더가 아예 비어있는 경우 -> 비회원으로 처리(투표 기능)
      */
     @Override
     public AuthenticatedMember resolveArgument(
@@ -50,13 +51,24 @@ public class LoginUserArgumentResolver implements HandlerMethodArgumentResolver 
             throw new IllegalStateException("@LoginUser는 AuthenticatedMember 인자에 사용해야 합니다.");
         }
 
+        LoginUser loginUser = parameter.getParameterAnnotation(LoginUser.class);
+        String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
+
+        /* 헤더가 아예 생략된 경우에만 비회원으로 처리
+         * 로그인한 사용자의 토큰이 만료되었을 때 투표가 비회원 명의로 저장되는 일을 방지
+         */
+        if (authorization == null && loginUser != null && loginUser.optional()) {
+            if (loginUser.requireOrigin()) {
+                validateOrigin(request.getHeader(HttpHeaders.ORIGIN));
+            }
+            return null;
+        }
+
         var identity = accessTokens.requireBearerIdentity(request.getHeader(HttpHeaders.AUTHORIZATION));
 
         if (!members.existsById(identity.memberId()) || withdrawals.isWithdrawalRequested(identity.memberId())) {
             throw new BusinessException(AUTH_REQUIRED);
         }
-
-        LoginUser loginUser = parameter.getParameterAnnotation(LoginUser.class);
 
         if (loginUser != null && loginUser.requireOrigin()) {
             validateOrigin(request.getHeader(HttpHeaders.ORIGIN));
