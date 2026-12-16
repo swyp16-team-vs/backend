@@ -1,10 +1,11 @@
 package com.swyp.vs.auth.service.oauth;
 
+import com.swyp.vs.auth.config.KakaoAuthProperties;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Set;
 import java.util.regex.Pattern;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -19,13 +20,21 @@ public class KakaoUnlinkRequestValidator {
     private final byte[] expectedAuthorization;
 
     /**
-     * 현재 배포 환경의 카카오 앱 ID와 대표 어드민 키를 읽는다.
-     * 어드민 키가 비어 있으면 모든 연결 해제 요청을 검증 실패로 처리한다.
+     * 서버 시작 시 검증된 카카오 인증 설정을 주입받는다.
      */
-    public KakaoUnlinkRequestValidator(
-            @Value("${auth.kakao.app-id:}") String appId,
-            @Value("${auth.kakao.primary-admin-key:}") String primaryAdminKey) {
+    @Autowired
+    public KakaoUnlinkRequestValidator(KakaoAuthProperties properties) {
+
+        this(properties.appId(), properties.primaryAdminKey());
+    }
+
+    /**
+     * 앱 ID와 어드민 키를 이용해 웹훅 검증 정보를 구성한다.
+     */
+    public KakaoUnlinkRequestValidator(String appId, String primaryAdminKey) {
+
         this.expectedAppId = appId;
+
         this.expectedAuthorization = primaryAdminKey.isBlank()
                 ? new byte[0]
                 : (AUTH_PREFIX + primaryAdminKey).getBytes(StandardCharsets.UTF_8);

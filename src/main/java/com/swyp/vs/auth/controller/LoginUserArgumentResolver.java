@@ -3,8 +3,8 @@ package com.swyp.vs.auth.controller;
 import static com.swyp.vs.auth.exception.AuthErrorCode.*;
 
 import com.swyp.vs.auth.config.AuthProperties;
+import com.swyp.vs.auth.service.WithdrawalService;
 import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
-import com.swyp.vs.auth.service.oauth.KakaoUnlinkService;
 import com.swyp.vs.common.auth.AuthenticatedMember;
 import com.swyp.vs.common.auth.LoginUser;
 import com.swyp.vs.common.exception.BusinessException;
@@ -23,7 +23,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 public class LoginUserArgumentResolver implements HandlerMethodArgumentResolver {
     private final JwtAccessTokenIssuer accessTokens;
     private final MemberQuery members;
-    private final KakaoUnlinkService withdrawals;
+    private final WithdrawalService withdrawals;
     private final AuthProperties settings;
 
     /**

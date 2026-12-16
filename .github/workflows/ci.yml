@@ -30,3 +30,4 @@ jobs:
 
       - name: 포맷 검사, 빌드, 테스트
         run: ./gradlew spotlessCheck build
+   

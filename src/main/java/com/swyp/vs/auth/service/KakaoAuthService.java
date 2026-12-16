@@ -55,6 +55,8 @@ public class KakaoAuthService {
     private final AuthProperties settings;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    private final WithdrawalService withdrawals;
+    private final WithdrawalProcessor processor;
     // 첫판결
     private final ObjectProvider<FirstVoteCredit> firstVoteCredit;
 
@@ -136,6 +138,9 @@ public class KakaoAuthService {
         // code 로 사용자 정보 id를 조회
         String subject = kakao.exchangeCodeForSubject(code);
 
+        // 웹훅으로 연결 해제가 확인된 기존 회원의 정리를 완료한다.
+        members.findByKakaoSubject(subject).ifPresent(account -> processor.finishConfirmed(account.id()));
+
         // 신규 사용자는 가입 화면으로 보내고
         // 기존 회원은 로그인 처리한다.
         return transaction.execute(status -> {
@@ -192,11 +197,15 @@ public class KakaoAuthService {
                 }
 
                 long deviceId = resolveDevice(visitorDigest, now);
+
+                // 탈퇴 후 30일 이내 재가입 여부를 확인한다.
+                boolean eligible = !withdrawals.bonusRestricted(subject, now);
+
                 // 회원 등록
-                var member = members.registerKakaoMember(subject, deviceId, versions, now);
+                var member = members.registerKakaoMember(subject, deviceId, versions, now, eligible);
                 String refreshToken = refreshTokens.issueInitial(member.id(), deviceId, now);
                 String accessToken = accessTokens.issue(member.id(), deviceId, now);
-                // 비회우너 첫판결을 회원 계정에 연결
+                // 비회원 첫판결을 회원 계정에 연결
                 firstVoteCredit.ifAvailable(credit -> credit.linkEligibleVote(member.id(), deviceId, now));
 
                 // 발급한 access, refresh token 과 returnTo, nickname 을 결과로 반환한다.

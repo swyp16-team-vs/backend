@@ -57,9 +57,9 @@ public class NicknameService {
                 return ChangeNicknameResponse.from(member);
             }
 
-            validateNickname(nickname);
+            validateNickname(nickname); // 중복 확인
 
-            member.changeNickname(nickname);
+            member.changeNickname(nickname); // 변경!
 
             // 서비스 내부에서 닉네임 고유 제약 위반을 확인한다.
             memberRepository.flush();

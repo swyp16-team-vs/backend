@@ -99,4 +99,25 @@ public interface OauthLoginAttemptRepository extends Repository<OauthLoginAttemp
          and attempt.signupExpiresAt > :now
 """)
     int invalidatePendingSignupTokens(@Param("subject") String subject, @Param("now") Instant now);
+
+    /**
+     * 웹훅 수신 전에 인증을 마친 미사용 가입 토큰을 무효화한다.
+     * 지연된 웹훅을 재처리할 때 이후의 로그인 시도는 보존한다.
+     */
+    @Modifying
+    @Query("""
+            update OauthLoginAttempt a set a.signupConsumedAt = :now
+            where a.kakaoSubject = :subject and a.signupConsumedAt is null
+              and a.stateConsumedAt <= :received and a.signupExpiresAt > :now
+            """)
+    int invalidateAtUnlink(
+            @Param("subject") String subject, @Param("now") Instant now, @Param("received") Instant received);
+
+    /**
+     * 카카오 회원번호가 남아 있는 인증 시도 기록을 삭제한다.
+     * 회원 데이터 정리와 같은 트랜잭션에서 실행한다.
+     */
+    @Modifying
+    @Query("delete from OauthLoginAttempt a where a.kakaoSubject = :subject")
+    int deleteForWithdrawal(@Param("subject") String subject);
 }
