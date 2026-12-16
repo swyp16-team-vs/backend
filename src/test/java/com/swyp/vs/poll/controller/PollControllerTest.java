@@ -1,4 +1,5 @@
 package com.swyp.vs.poll.controller;
+
 import com.swyp.vs.auth.controller.LoginUserArgumentResolver;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.poll.Viewer;
@@ -67,7 +68,6 @@ class PollControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isEmpty());
     }
-
 
     @Test
     void 상세는_선택지와_조회자_상태를_응답하고_내부_id를_담지_않는다() throws Exception {
