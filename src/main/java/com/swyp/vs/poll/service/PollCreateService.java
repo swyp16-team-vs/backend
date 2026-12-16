@@ -38,7 +38,7 @@ public class PollCreateService {
     private final PollRegistrar registrar;
     private final ModerationQuery moderation;
 
-    public Result create(long memberId, long deviceId, String idempotencyKey, CreatePollRequest request) {
+    public Result create(long memberId, Long deviceId, String idempotencyKey, CreatePollRequest request) {
         validateKey(idempotencyKey);
         PollRegistrar.validateReasons(request);
         // 다른 회원의 키와 겹쳐도 남의 사연이 새지 않게 회원별로 나눈다.

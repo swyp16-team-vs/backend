@@ -79,7 +79,7 @@ public class PollRegistrar {
     @Transactional
     public Registered register(
             long memberId,
-            long deviceId,
+            Long deviceId,
             String idempotencyKey,
             byte[] requestHash,
             CreatePollRequest request,

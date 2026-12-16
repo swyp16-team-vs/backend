@@ -13,7 +13,7 @@ public interface ServerEventLog {
     /** 사연 등록을 기록한다. 호출하는 쪽의 트랜잭션에 참여한다. 같은 멱등 키가 이미 있으면 UNIQUE 위반이 난다. */
     void recordPollCreated(
             long memberId,
-            long deviceId,
+            Long deviceId,
             long pollId,
             String category,
             String idempotencyKey,
