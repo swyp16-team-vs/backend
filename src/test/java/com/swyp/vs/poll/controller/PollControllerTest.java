@@ -1,5 +1,11 @@
 package com.swyp.vs.poll.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.swyp.vs.auth.controller.LoginUserArgumentResolver;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.poll.Viewer;
@@ -14,6 +20,19 @@ import com.swyp.vs.poll.dto.response.PollPage;
 import com.swyp.vs.poll.dto.response.PollPreviewResponse;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.service.PollBrowseService;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(PollController.class)
 class PollControllerTest {
