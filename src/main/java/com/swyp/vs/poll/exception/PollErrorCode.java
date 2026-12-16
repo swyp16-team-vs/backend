@@ -9,6 +9,7 @@ public enum PollErrorCode implements ErrorCode {
     POLL_NOT_FOUND(HttpStatus.NOT_FOUND, "사연을 찾을 수 없습니다."),
     POLL_DELETED(HttpStatus.NOT_FOUND, "삭제된 사연입니다."),
     POLL_HIDDEN(HttpStatus.NOT_FOUND, "볼 수 없는 사연입니다."),
+    POLL_DAILY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘은 사연을 5건까지 올릴 수 있어요"),
     POLL_INVALID_CURSOR(HttpStatus.BAD_REQUEST, "유효하지 않은 커서입니다."),
     POLL_NOT_AUTHOR(HttpStatus.FORBIDDEN, "내 사연이 아닙니다."),
     POLL_ALREADY_CLOSED(HttpStatus.CONFLICT, "마감된 사연은 AI 판결을 다시 시도할 수 없어요"),

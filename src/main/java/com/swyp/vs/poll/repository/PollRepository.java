@@ -18,6 +18,9 @@ public interface PollRepository extends JpaRepository<Poll, Long> {
 
     Optional<Poll> findBySlug(String slug);
 
+    /** 삭제나 숨김과 관계없이 센다. 지워서 하루 상한을 되돌릴 수 없다. */
+    long countByAuthorIdAndCreatedAtGreaterThanEqual(Long authorId, Instant from);
+
     /** (createdAt, id)가 기준보다 앞선 공개 사연을 최신순으로 조회한다. */
     @Query("""
             select p from Poll p
