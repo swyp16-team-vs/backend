@@ -67,3 +67,5 @@ vs:
     text-check-daily-limit: 10
   alert:
     slack-webhook-url: "${SLACK_WEBHOOK_URL:}"
+  rate-limit:
+    enabled: "${RATE_LIMIT_ENABLED:true}"

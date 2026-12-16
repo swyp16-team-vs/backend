@@ -1,5 +1,6 @@
 package com.swyp.vs.moderation.controller;
 
+import com.swyp.vs.common.ratelimit.RateLimited;
 import com.swyp.vs.common.response.ApiResponse;
 import com.swyp.vs.moderation.dto.request.TextCheckRequest;
 import com.swyp.vs.moderation.dto.response.TextCheckResponse;
@@ -21,6 +22,7 @@ public class ModerationController {
     private final ModerationService moderationService;
 
     @PostMapping("/text-checks")
+    @RateLimited("text-check")
     public ApiResponse<TextCheckResponse> check(@Valid @RequestBody TextCheckRequest request) {
         var texts = request.texts().stream()
                 .map(item -> new FieldText(item.field(), item.text()))

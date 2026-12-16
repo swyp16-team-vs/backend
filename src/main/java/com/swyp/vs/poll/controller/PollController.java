@@ -2,6 +2,7 @@ package com.swyp.vs.poll.controller;
 
 import com.swyp.vs.common.auth.AuthenticatedMember;
 import com.swyp.vs.common.auth.LoginUser;
+import com.swyp.vs.common.ratelimit.RateLimited;
 import com.swyp.vs.common.response.ApiResponse;
 import com.swyp.vs.poll.Viewer;
 import com.swyp.vs.poll.domain.Category;
@@ -43,6 +44,7 @@ public class PollController {
     /** 로그인. 같은 Idempotency-Key로 다시 보내면 기존 사연을 같은 201로 돌려준다. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @RateLimited("poll-create")
     public ApiResponse<CreatePollResponse> createPoll(
             @LoginUser AuthenticatedMember member,
             @RequestHeader("Idempotency-Key") String idempotencyKey,
