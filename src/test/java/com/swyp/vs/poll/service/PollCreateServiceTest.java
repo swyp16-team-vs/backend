@@ -89,6 +89,7 @@ class PollCreateServiceTest {
         jdbc.update("delete from review");
         jdbc.update("delete from server_event where member_id = ?", ID);
         jdbc.update("delete from poll where author_id = ?", ID);
+        jdbc.update("delete from withdrawal_guard where member_id = ?", ID);
         AiMemberFixture.delete(jdbc);
     }
 
@@ -119,6 +120,26 @@ class PollCreateServiceTest {
                 .isNull();
         assertThat(jdbc.queryForObject("select device_id from server_event where member_id = ?", Long.class, ID))
                 .isNull();
+    }
+
+    @Test
+    void AI_검사를_기다리는_동안_탈퇴가_접수되면_등록하지_않는다() {
+        willAnswer(invocation -> {
+                    jdbc.update(
+                            "insert into withdrawal_guard (member_id, subject_digest, requested_at, expires_at)"
+                                    + " values (?, ?, now(6), now(6))",
+                            ID,
+                            new byte[32]);
+                    return "{\"meaningless\":false}";
+                })
+                .given(client)
+                .generateJson(any());
+
+        assertThatThrownBy(() -> create(key(), request()))
+                .satisfies(error -> assertThat(
+                                ((BusinessException) error).getErrorCode().name())
+                        .isEqualTo("AUTH_REQUIRED"));
+        assertThat(count("poll")).isZero();
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.swyp.vs.poll.service;
 
 import com.swyp.vs.activity.ServerEventLog;
+import com.swyp.vs.auth.WithdrawalQuery;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.CommonErrorCode;
 import com.swyp.vs.common.exception.ValidationError;
@@ -54,6 +55,7 @@ public class PollRegistrar {
     private final AiVerdictRepository verdicts;
     private final ServerEventLog serverEvents;
     private final MemberQuery members;
+    private final WithdrawalQuery withdrawals;
     private final ModerationQuery moderation;
     private final ApplicationEventPublisher events;
     private final Clock clock;
@@ -87,6 +89,8 @@ public class PollRegistrar {
         if (!members.lockForSessionChange(memberId)) {
             throw new IllegalStateException("회원이 없습니다.");
         }
+        // 인증 뒤 AI 검사를 기다리는 동안 탈퇴가 접수됐을 수 있다.
+        withdrawals.requireNotWithdrawing(memberId);
         Optional<Registered> replay = replayOf(idempotencyKey, requestHash);
         if (replay.isPresent()) {
             return replay.get();
