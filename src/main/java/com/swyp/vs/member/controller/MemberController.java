@@ -61,7 +61,7 @@ public class MemberController {
         return ApiResponse.of(memberService.changeProfileImage(member.memberId(), request));
     }
 
-    @GetMapping("/me/mypolls")
+    @GetMapping("/me/poll-counts")
     public ResponseEntity<ApiResponse<MyPollCountResponse>> getMyPollCount(@LoginUser AuthenticatedMember member) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
