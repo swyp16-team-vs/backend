@@ -1,9 +1,39 @@
 package com.swyp.vs.poll;
 
+import com.swyp.vs.common.exception.BusinessException;
+import com.swyp.vs.poll.exception.PollErrorCode;
+import java.util.List;
 import java.util.Optional;
 
 /** 다른 도메인이 사연을 조회하는 통로. */
 public interface PollQuery {
 
     Optional<PollSummary> findBySlug(String slug);
+
+    // 투표 제출 트랜잭션에서 POLL 행을 LOCK , 판결 가능 여부를 판단할 정보를 조회
+    Optional<PollSummary> findBySlugForUpdate(String slug);
+
+    // 해당 사연의 이유 선택지를 화면 표시 순서로 조회한다.
+    List<ReasonOptionSummary> findReasonOptions(long pollId);
+
+    // id 는 내부 키, publicId 는 프론트가 제출하는 식별자
+    record ReasonOptionSummary(long id, String publicId, String side, String body) {}
+
+    // 두 함수를 통해 ai 판결 결과를 조회한다.
+    Optional<AiVerdictSummary> findReadyAiVerdict(long pollId);
+
+    record AiVerdictSummary(int decisionValue, String body) {}
+
+    /**사연 행을 잠그고 투표 검증과 결과 응답에 필요한 정보를 함께 조회한다.**/
+    Optional<VotePoll> findForVoteSubmission(String slug);
+
+    default VotePoll getPublicPollForVoteSubmission(String slug) {
+        // POLL_NOT_FOUND 처리는 POLL 도메인이 맡는다.
+        // 투표 서비스는 잠금 조회된 공개 사연을 받는다.
+        return findForVoteSubmission(slug)
+                .filter(poll -> "PUBLIC".equals(poll.summary().visibility()))
+                .orElseThrow(() -> new BusinessException(PollErrorCode.POLL_NOT_FOUND));
+    }
+
+    record VotePoll(PollSummary summary, String slug, String title, String category, String optionA, String optionB) {}
 }

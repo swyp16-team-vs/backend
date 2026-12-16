@@ -3,10 +3,14 @@ package com.swyp.vs.poll.service;
 import com.swyp.vs.poll.PollQuery;
 import com.swyp.vs.poll.PollSummary;
 import com.swyp.vs.poll.domain.Poll;
+import com.swyp.vs.poll.repository.AiVerdictRepository;
 import com.swyp.vs.poll.repository.PollRepository;
+import com.swyp.vs.poll.repository.ReasonOptionRepository;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -15,10 +19,49 @@ import org.springframework.transaction.annotation.Transactional;
 public class PollQueryService implements PollQuery {
 
     private final PollRepository pollRepository;
+    private final ReasonOptionRepository reasonOptionRepository;
+    private final AiVerdictRepository aiVerdictRepository;
 
     @Override
     public Optional<PollSummary> findBySlug(String slug) {
         return pollRepository.findBySlug(slug).map(PollQueryService::toSummary);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<PollSummary> findBySlugForUpdate(String slug) {
+        return pollRepository.findBySlugForUpdate(slug).map(PollQueryService::toSummary);
+    }
+
+    @Override
+    public List<ReasonOptionSummary> findReasonOptions(long pollId) {
+        return reasonOptionRepository.findByPollIdOrderBySideAscDisplayOrderAsc(pollId).stream()
+                .map(option -> new ReasonOptionSummary(
+                        option.getId(), option.getPublicId(), option.getSide().name(), option.getBody()))
+                .toList();
+    }
+
+    // AI 판결 조회하기
+    @Override
+    public Optional<AiVerdictSummary> findReadyAiVerdict(long pollId) {
+        return aiVerdictRepository
+                .findReadyForCurrentRevision(pollId)
+                .map(verdict -> new AiVerdictSummary(verdict.getDecisionValue(), verdict.getBody()));
+    }
+
+    // 투표 제출에 들어가는 poll 정보
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<VotePoll> findForVoteSubmission(String slug) {
+        return pollRepository
+                .findBySlugForUpdate(slug)
+                .map(poll -> new VotePoll(
+                        toSummary(poll),
+                        poll.getSlug(),
+                        poll.getTitle(),
+                        poll.getCategory().name(),
+                        poll.getOptionA(),
+                        poll.getOptionB()));
     }
 
     private static PollSummary toSummary(Poll poll) {
