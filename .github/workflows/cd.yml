@@ -111,6 +111,8 @@ jobs:
           SCRIPT=$(cat <<'REMOTE'
           set -Eeuo pipefail
 
+          exec 9>/var/lock/swypvs-prod-backend-deploy.lock; flock -n 9 || exit 1
+
           IMAGE_URI="$1"
           NAMESPACE="$2"
 
@@ -169,10 +171,24 @@ jobs:
             echo "기존 Backend Deployment 확인"
 
             # 배포 전 기존 Deployment 정상 상태 확인
-            k3s kubectl rollout status deployment/backend \
-              -n "$NAMESPACE" --timeout=60s
+            if k3s kubectl rollout status deployment/backend \
+            -n "$NAMESPACE" --timeout=60s \
+            && health_check; then
 
-            health_check
+            # Rollback을 위한 기존 Revision 저장
+            PREVIOUS_REVISION=$(k3s kubectl get deployment backend \
+            -n "$NAMESPACE" \
+            -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
+
+            test -n "$PREVIOUS_REVISION"
+
+            echo "기존 Deployment Revision: $PREVIOUS_REVISION"
+
+            else
+
+            echo "기존 Deployment 비정상: Rollback 대상 없이 배포 진행"
+
+            fi
 
             # Rollback을 위한 기존 Revision 저장
             PREVIOUS_REVISION=$(k3s kubectl get deployment backend \
