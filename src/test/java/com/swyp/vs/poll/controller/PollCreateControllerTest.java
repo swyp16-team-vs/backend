@@ -2,11 +2,15 @@ package com.swyp.vs.poll.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.swyp.vs.auth.controller.VisitorDeviceArgumentResolver;
+import com.swyp.vs.auth.service.VisitorDevices;
 import com.swyp.vs.common.auth.AuthenticatedMember;
 import com.swyp.vs.common.auth.LoginUser;
 import com.swyp.vs.common.exception.BusinessException;
@@ -20,6 +24,7 @@ import com.swyp.vs.poll.dto.response.CreatePollResponse;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.service.PollCreateService;
 import com.swyp.vs.poll.service.PollCreateService.Result;
+import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -60,19 +66,25 @@ class PollCreateControllerTest {
     @Mock
     private PollCreateService service;
 
+    @Mock
+    private ObjectProvider<VisitorDevices> devices;
+
+    @Mock
+    private VisitorDevices visitorDevices;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new PollController(null, service))
-                .setCustomArgumentResolvers(new LoggedIn())
+                .setCustomArgumentResolvers(new LoggedIn(), new VisitorDeviceArgumentResolver(devices))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
     @Test
     void 등록하면_201과_slug를_돌려주고_사연_id와_보상은_담지_않는다() throws Exception {
-        when(service.create(eq(1L), eq(2L), eq(KEY), any()))
+        when(service.create(eq(1L), isNull(), eq(KEY), any()))
                 .thenReturn(new Result(
                         new CreatePollResponse(
                                 "k3JfQ9xYp2LmVb7TnA4sWe",
@@ -151,7 +163,7 @@ class PollCreateControllerTest {
 
     @Test
     void 하루_상한을_넘으면_429() throws Exception {
-        when(service.create(eq(1L), eq(2L), eq(KEY), any()))
+        when(service.create(eq(1L), isNull(), eq(KEY), any()))
                 .thenThrow(new BusinessException(PollErrorCode.POLL_DAILY_LIMIT_EXCEEDED));
 
         mockMvc.perform(post(URL)
@@ -164,7 +176,7 @@ class PollCreateControllerTest {
 
     @Test
     void 욕설이면_400과_문제_필드를_알린다() throws Exception {
-        when(service.create(eq(1L), eq(2L), eq(KEY), any()))
+        when(service.create(eq(1L), isNull(), eq(KEY), any()))
                 .thenThrow(new BusinessException(
                         ModerationErrorCode.MODERATION_PROFANITY_DETECTED,
                         List.of(new ValidationError("title", "욕설이나 혐오 표현이 들어 있어요"))));
@@ -176,6 +188,23 @@ class PollCreateControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MODERATION_PROFANITY_DETECTED"))
                 .andExpect(jsonPath("$.errors[0].field").value("title"));
+    }
+
+    @Test
+    void 작성자_기기는_토큰이_아니라_visitor_id_쿠키에서_찾는다() throws Exception {
+        when(devices.getObject()).thenReturn(visitorDevices);
+        when(visitorDevices.findOrCreate("visitor-1")).thenReturn(7L);
+        when(service.create(eq(1L), eq(7L), eq(KEY), any()))
+                .thenThrow(new BusinessException(PollErrorCode.POLL_DAILY_LIMIT_EXCEEDED));
+
+        mockMvc.perform(post(URL)
+                        .cookie(new Cookie("visitor_id", "visitor-1"))
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isTooManyRequests());
+
+        verify(service).create(eq(1L), eq(7L), eq(KEY), any());
     }
 
     private static class LoggedIn implements HandlerMethodArgumentResolver {

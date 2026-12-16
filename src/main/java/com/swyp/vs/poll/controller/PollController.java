@@ -2,6 +2,7 @@ package com.swyp.vs.poll.controller;
 
 import com.swyp.vs.common.auth.AuthenticatedMember;
 import com.swyp.vs.common.auth.LoginUser;
+import com.swyp.vs.common.auth.VisitorDevice;
 import com.swyp.vs.common.ratelimit.RateLimited;
 import com.swyp.vs.common.response.ApiResponse;
 import com.swyp.vs.poll.Viewer;
@@ -47,10 +48,11 @@ public class PollController {
     @RateLimited("poll-create")
     public ApiResponse<CreatePollResponse> createPoll(
             @LoginUser AuthenticatedMember member,
+            @VisitorDevice Long visitorDeviceId,
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody CreatePollRequest request) {
         return ApiResponse.of(pollCreateService
-                .create(member.memberId(), member.deviceId(), idempotencyKey, request)
+                .create(member.memberId(), visitorDeviceId, idempotencyKey, request)
                 .response());
     }
 

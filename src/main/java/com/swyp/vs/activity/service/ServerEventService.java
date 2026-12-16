@@ -27,7 +27,7 @@ public class ServerEventService implements ServerEventLog {
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordPollCreated(
             long memberId,
-            long deviceId,
+            Long deviceId,
             long pollId,
             String category,
             String idempotencyKey,

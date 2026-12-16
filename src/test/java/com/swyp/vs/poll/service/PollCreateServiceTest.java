@@ -112,6 +112,16 @@ class PollCreateServiceTest {
     }
 
     @Test
+    void 기기를_모르면_작성자_기기_없이_등록한다() {
+        service.create(ID, null, key(), request());
+
+        assertThat(jdbc.queryForObject("select author_device_id from poll where author_id = ?", Long.class, ID))
+                .isNull();
+        assertThat(jdbc.queryForObject("select device_id from server_event where member_id = ?", Long.class, ID))
+                .isNull();
+    }
+
+    @Test
     void 양자택일_이유는_쪽마다_받은_순서로_저장하고_기타를_맨_뒤에_붙인다() {
         create(key(), request());
 

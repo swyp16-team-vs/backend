@@ -52,7 +52,7 @@ public class ServerEvent {
 
     public static ServerEvent pollCreated(
             long memberId,
-            long deviceId,
+            Long deviceId,
             long pollId,
             String category,
             String idempotencyKey,

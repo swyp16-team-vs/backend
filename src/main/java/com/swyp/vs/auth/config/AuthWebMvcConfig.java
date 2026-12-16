@@ -1,6 +1,7 @@
 package com.swyp.vs.auth.config;
 
 import com.swyp.vs.auth.controller.LoginUserArgumentResolver;
+import com.swyp.vs.auth.controller.VisitorDeviceArgumentResolver;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
@@ -11,6 +12,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @RequiredArgsConstructor
 public class AuthWebMvcConfig implements WebMvcConfigurer {
     private final LoginUserArgumentResolver loginUserResolver;
+    private final VisitorDeviceArgumentResolver visitorDeviceResolver;
 
     /**
      * MVC에 LoginUserArgumentResolver를 등록한다.
@@ -19,5 +21,6 @@ public class AuthWebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
         resolvers.add(loginUserResolver);
+        resolvers.add(visitorDeviceResolver);
     }
 }
