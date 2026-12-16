@@ -252,7 +252,7 @@ class MemberControllerTest {
 
         when(memberService.getMyPollCount(MEMBER_ID)).thenReturn(new MyPollCountResponse(3));
 
-        mockMvc.perform(get("/api/v1/members/me/mypolls").header(HttpHeaders.AUTHORIZATION, authorization))
+        mockMvc.perform(get("/api/v1/members/me/poll-counts").header(HttpHeaders.AUTHORIZATION, authorization))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.pollCount").value(3));
 
@@ -262,7 +262,7 @@ class MemberControllerTest {
     @Test
     void 내가_작성한_사연_개수_조회에_인증이_없으면_401을_반환한다() throws Exception {
 
-        mockMvc.perform(get("/api/v1/members/me/mypolls"))
+        mockMvc.perform(get("/api/v1/members/me/poll-counts"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
 
@@ -276,7 +276,7 @@ class MemberControllerTest {
 
         when(memberService.getMyPollCount(MEMBER_ID)).thenReturn(new MyPollCountResponse(3));
 
-        mockMvc.perform(get("/api/v1/members/me/mypolls").header(HttpHeaders.AUTHORIZATION, authorization))
+        mockMvc.perform(get("/api/v1/members/me/poll-counts").header(HttpHeaders.AUTHORIZATION, authorization))
                 .andExpect(status().isOk());
     }
 
