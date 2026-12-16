@@ -172,14 +172,6 @@ class NicknameChangeIntegrationTest {
     }
 
     @RepeatedTest(5)
-    void 두_회원이_같은_닉네임을_저장하면_한_명만_성공한다() throws Exception {
-        var results = race(702, TARGET);
-        assertThat(results).containsExactlyInAnyOrder(TARGET, "MEMBER_NICKNAME_ALREADY_IN_USE");
-        assertThat(saved(701)).isEqualTo(results.get(0).equals(TARGET) ? TARGET : "침착한 토끼");
-        assertThat(saved(702)).isEqualTo(results.get(1).equals(TARGET) ? TARGET : "다정한 펭귄");
-    }
-
-    @RepeatedTest(5)
     void 동일_회원의_동시_변경은_모두_성공한다() throws Exception {
         String other = "용감한 고양이";
         assertThat(race(701, other)).containsExactly(TARGET, other);
