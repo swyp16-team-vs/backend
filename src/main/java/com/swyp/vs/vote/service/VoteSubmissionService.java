@@ -3,9 +3,7 @@ package com.swyp.vs.vote.service;
 import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_ALREADY_EXISTS;
 import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_OWN_POLL;
 import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_POLL_CLOSED;
-import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_VOTER_KEY_REQUIRED;
 
-import com.swyp.vs.auth.VisitorQuery;
 import com.swyp.vs.common.auth.AuthenticatedMember;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.poll.PollQuery;
@@ -35,7 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class VoteSubmissionService {
 
-    private final VisitorQuery visitorQuery;
     private final PollQuery pollQuery;
     private final ShareLinkQuery shareLinkQuery;
     private final VoteSelectionValidator selectionValidator;
@@ -47,9 +44,7 @@ public class VoteSubmissionService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public VoteResultResponse submit(
-            String slug, AuthenticatedMember member, String visitorId, SubmitVoteRequest request) {
-        long deviceId =
-                visitorQuery.findDeviceId(visitorId).orElseThrow(() -> new BusinessException(VOTE_VOTER_KEY_REQUIRED));
+            String slug, AuthenticatedMember member, long deviceId, SubmitVoteRequest request) {
         Long memberId = member == null ? null : member.memberId();
 
         VotePoll votePoll = pollQuery.getPublicPollForVoteSubmission(slug);
