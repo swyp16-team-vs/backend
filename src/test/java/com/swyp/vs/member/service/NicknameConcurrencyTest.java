@@ -245,7 +245,7 @@ class NicknameConcurrencyTest {
                 nickname,
                 device_id,
                 level_id,
-                image_id
+                img_profile
             )
             SELECT
                 ?,
@@ -253,7 +253,7 @@ class NicknameConcurrencyTest {
                 ?,
                 ?,
                 id,
-                image_id
+                1
             FROM `level`
             WHERE level_number = 1
             """, id, "member-" + id, nickname, id);

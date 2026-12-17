@@ -68,12 +68,13 @@ class NicknameChangeIntegrationTest {
 
     private void create(long id, String nickname) {
         db.update("insert into device(id,visitor_cookie_digest) values (?,unhex(sha2(?,256)))", id, "test" + id);
-        db.update(
-                "insert into `member`(id,kakao_subject,nickname,device_id,level_id,image_id) select ?,?,?,?,id,image_id from `level` where level_number=1",
-                id,
-                "test" + id,
-                nickname,
-                id);
+        db.update("""
+                insert into `member`(
+                id, kakao_subject, nickname, device_id, level_id, img_profile )
+                select ?,?,?,?,id,1
+                from `level`
+                where level_number = 1
+                """, id, "test" + id, nickname, id);
     }
 
     @AfterEach
