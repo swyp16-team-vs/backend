@@ -4,19 +4,15 @@ import com.swyp.vs.activity.ServerEventLog;
 import com.swyp.vs.auth.WithdrawalQuery;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.CommonErrorCode;
-import com.swyp.vs.common.exception.ValidationError;
 import com.swyp.vs.member.MemberQuery;
 import com.swyp.vs.moderation.ModerationQuery;
 import com.swyp.vs.moderation.ModerationQuery.ReviewReason;
 import com.swyp.vs.poll.domain.AiVerdict;
 import com.swyp.vs.poll.domain.AiVerdictRequested;
 import com.swyp.vs.poll.domain.AiVerdictStatus;
-import com.swyp.vs.poll.domain.JudgeType;
 import com.swyp.vs.poll.domain.Poll;
 import com.swyp.vs.poll.domain.ReasonOption;
-import com.swyp.vs.poll.domain.Side;
 import com.swyp.vs.poll.dto.request.CreatePollRequest;
-import com.swyp.vs.poll.dto.request.CreatePollRequest.ReasonOptionInput;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.repository.AiVerdictRepository;
 import com.swyp.vs.poll.repository.PollRepository;
@@ -25,7 +21,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -45,9 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class PollRegistrar {
 
     static final int DAILY_POLL_LIMIT = 5;
-    static final String OTHER_REASON = "기타: 자유로운 의견";
-    private static final int BINARY_REASONS_PER_SIDE = 3;
-    private static final int SCALE_REASONS = 6;
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private final PollRepository polls;
@@ -135,42 +127,12 @@ public class PollRegistrar {
         });
     }
 
-    /** 받은 항목에 "기타"를 쪽마다(정도형은 한 번) 맨 뒤에 붙인다. 쪽별 순서는 1부터다. */
     private static List<ReasonOption> reasonOptions(Poll poll, CreatePollRequest request) {
-        List<Side> sides = request.judgeType() == JudgeType.BINARY ? List.of(Side.A, Side.B) : List.of(Side.COMMON);
-        List<ReasonOption> options = new ArrayList<>();
-        for (Side side : sides) {
-            int order = 0;
-            for (ReasonOptionInput input : request.reasonOptions()) {
-                if (input.side() == side) {
-                    options.add(ReasonOption.create(poll, side, input.body(), input.edited(), ++order));
-                }
-            }
-            options.add(ReasonOption.create(poll, side, OTHER_REASON, false, ++order));
-        }
-        return options;
+        return ReasonOptions.build(poll, request.judgeType(), request.reasonOptions());
     }
 
-    /** 쪽별 최대 개수와 쪽 조합을 확인한다. "기타"는 서버가 붙이므로 개수에 넣지 않는다. */
     static void validateReasons(CreatePollRequest request) {
-        boolean binary = request.judgeType() == JudgeType.BINARY;
-        long a = request.reasonOptions().stream()
-                .filter(input -> input.side() == Side.A)
-                .count();
-        long b = request.reasonOptions().stream()
-                .filter(input -> input.side() == Side.B)
-                .count();
-        long common = request.reasonOptions().stream()
-                .filter(input -> input.side() == Side.COMMON)
-                .count();
-        boolean valid = binary
-                ? common == 0 && a <= BINARY_REASONS_PER_SIDE && b <= BINARY_REASONS_PER_SIDE
-                : a == 0 && b == 0 && common <= SCALE_REASONS;
-        if (!valid) {
-            throw new BusinessException(
-                    CommonErrorCode.COMMON_VALIDATION_FAILED,
-                    List.of(new ValidationError("reasonOptions", "판결 방식에 맞는 쪽과 개수로 보내 주세요.")));
-        }
+        ReasonOptions.validate(request.judgeType(), request.reasonOptions());
     }
 
     /** @param replayed 같은 멱등 키의 재전송이라 기존 사연을 돌려준 경우 */

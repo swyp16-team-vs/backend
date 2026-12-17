@@ -17,6 +17,7 @@ public record RateLimitProperties(boolean enabled, Map<String, Rule> rules) {
     public RateLimitProperties {
         Map<String, Rule> merged = new HashMap<>();
         merged.put("poll-create", new Rule(10, Duration.ofMinutes(1)));
+        merged.put("poll-edit", new Rule(10, Duration.ofMinutes(1)));
         merged.put("text-check", new Rule(30, Duration.ofMinutes(1)));
         if (rules != null) {
             merged.putAll(rules);
