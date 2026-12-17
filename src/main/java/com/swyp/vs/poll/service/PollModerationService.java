@@ -19,11 +19,10 @@ public class PollModerationService implements PollModeration {
     private final PollRepository pollRepository;
 
     @Override
-    public Optional<Long> lockPublic(String slug) {
+    public Optional<LockedPoll> lock(String slug) {
         return pollRepository
                 .findBySlugForUpdate(slug)
-                .filter(poll -> poll.getVisibility() == Visibility.PUBLIC)
-                .map(Poll::getId);
+                .map(poll -> new LockedPoll(poll.getId(), poll.getVisibility() == Visibility.PUBLIC));
     }
 
     @Override

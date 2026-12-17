@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.swyp.vs.TestcontainersConfiguration;
+import com.swyp.vs.poll.PollModeration.LockedPoll;
 import com.swyp.vs.poll.domain.Category;
 import com.swyp.vs.poll.domain.JudgeType;
 import com.swyp.vs.poll.domain.Poll;
@@ -32,19 +33,19 @@ class PollModerationServiceTest {
     private PollModerationService service;
 
     @Test
-    void 공개_사연은_잠그고_id를_돌려준다() {
+    void 공개_사연은_잠그고_id와_공개_여부를_돌려준다() {
         Poll poll = persist();
 
-        assertThat(service.lockPublic(poll.getSlug())).contains(poll.getId());
+        assertThat(service.lock(poll.getSlug())).contains(new LockedPoll(poll.getId(), true));
     }
 
     @Test
     void 없는_사연은_빈_값이다() {
-        assertThat(service.lockPublic("missing")).isEmpty();
+        assertThat(service.lock("missing")).isEmpty();
     }
 
     @Test
-    void 숨김_삭제_사연은_빈_값이다() {
+    void 숨김_삭제_사연은_공개가_아니라고_돌려준다() {
         Poll hidden = persist();
         Poll deleted = persist();
         setVisibility(hidden, "HIDDEN");
@@ -56,8 +57,8 @@ class PollModerationServiceTest {
                 .executeUpdate();
         entityManager.clear();
 
-        assertThat(service.lockPublic(hidden.getSlug())).isEmpty();
-        assertThat(service.lockPublic(deleted.getSlug())).isEmpty();
+        assertThat(service.lock(hidden.getSlug())).contains(new LockedPoll(hidden.getId(), false));
+        assertThat(service.lock(deleted.getSlug())).contains(new LockedPoll(deleted.getId(), false));
     }
 
     @Test
@@ -82,7 +83,7 @@ class PollModerationServiceTest {
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void 트랜잭션_밖에서_부르면_거절한다() {
-        assertThatThrownBy(() -> service.lockPublic("missing")).isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> service.lock("missing")).isInstanceOf(IllegalTransactionStateException.class);
     }
 
     private Poll persist() {
