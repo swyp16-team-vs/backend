@@ -249,10 +249,9 @@ class MyPollServiceTest {
                 .setParameter("name", name)
                 .executeUpdate();
         manager.createNativeQuery("""
-                        INSERT INTO member (kakao_subject, nickname, device_id, level_id, image_id)
+                        INSERT INTO member (kakao_subject, nickname, device_id, level_id)
                         SELECT :name, :name, LAST_INSERT_ID(),
-                               (SELECT id FROM level WHERE level_number = 1),
-                               (SELECT id FROM image_asset WHERE object_key = 'profiles/default.png')
+                               (SELECT id FROM level WHERE level_number = 1)
                         """).setParameter("name", name).executeUpdate();
         return ((Number) manager.createNativeQuery("SELECT LAST_INSERT_ID()").getSingleResult()).longValue();
     }
