@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.swyp.vs.common.exception.BusinessException;
 import java.time.Duration;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -69,5 +70,27 @@ class PollTest {
 
         assertThatThrownBy(() -> ReasonOption.create(binary, Side.A, "가".repeat(101), false, 1))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void 삭제하면_삭제_상태와_시각을_남긴다() {
+        Poll poll = poll();
+        Instant deletedAt = NOW.plusSeconds(60);
+
+        assertThat(poll.delete(deletedAt)).isTrue();
+
+        assertThat(poll.getVisibility()).isEqualTo(Visibility.DELETED);
+        assertThat(poll.getDeletedAt()).isEqualTo(deletedAt);
+        assertThat(poll.isDeleted()).isTrue();
+    }
+
+    @Test
+    void 이미_삭제된_사연은_다시_삭제해도_처음_시각을_유지한다() {
+        Poll poll = poll();
+        poll.delete(NOW);
+
+        assertThat(poll.delete(NOW.plusSeconds(60))).isFalse();
+
+        assertThat(poll.getDeletedAt()).isEqualTo(NOW);
     }
 }

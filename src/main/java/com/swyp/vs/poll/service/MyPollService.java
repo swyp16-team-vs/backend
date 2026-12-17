@@ -66,7 +66,7 @@ public class MyPollService {
 
     public MyPollDetailResponse getMyPoll(long memberId, String slug) {
         Poll poll = polls.findBySlug(slug).orElseThrow(() -> new BusinessException(POLL_NOT_FOUND));
-        if (poll.getVisibility() == Visibility.DELETED || poll.getDeletedAt() != null) {
+        if (poll.isDeleted()) {
             throw new BusinessException(POLL_DELETED);
         }
         if (!Long.valueOf(memberId).equals(poll.getAuthorId())) {

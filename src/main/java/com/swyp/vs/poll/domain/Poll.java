@@ -100,6 +100,20 @@ public class Poll {
         return poll;
     }
 
+    /** 소프트 삭제한다. 이미 삭제됐으면 아무것도 바꾸지 않고 false를 돌려준다. */
+    public boolean delete(Instant now) {
+        if (isDeleted()) {
+            return false;
+        }
+        visibility = Visibility.DELETED;
+        deletedAt = Objects.requireNonNull(now);
+        return true;
+    }
+
+    public boolean isDeleted() {
+        return visibility == Visibility.DELETED || deletedAt != null;
+    }
+
     public boolean isClosed(Instant now) {
         return !now.isBefore(expiresAt);
     }
