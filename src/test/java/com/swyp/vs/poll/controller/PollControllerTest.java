@@ -21,6 +21,7 @@ import com.swyp.vs.poll.dto.response.PollPage;
 import com.swyp.vs.poll.dto.response.PollPreviewResponse;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.service.PollBrowseService;
+import com.swyp.vs.poll.service.PollCreateService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,9 @@ class PollControllerTest {
 
     @MockitoBean
     private PollBrowseService service;
+
+    @MockitoBean
+    private PollCreateService pollCreateService;
 
     @MockitoBean
     private LoginUserArgumentResolver loginUserArgumentResolver;

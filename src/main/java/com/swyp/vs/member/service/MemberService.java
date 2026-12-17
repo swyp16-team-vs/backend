@@ -2,11 +2,16 @@ package com.swyp.vs.member.service;
 
 import com.swyp.vs.member.MemberQuery;
 import com.swyp.vs.member.domain.Consent;
+import com.swyp.vs.member.domain.Level;
 import com.swyp.vs.member.domain.Member;
+import com.swyp.vs.member.dto.request.ChangeProfileImageRequest;
+import com.swyp.vs.member.dto.response.ChangeProfileImageResponse;
+import com.swyp.vs.member.dto.response.MemberProfileResponse;
+import com.swyp.vs.member.dto.response.MyPollCountResponse;
 import com.swyp.vs.member.repository.ConsentRepository;
-import com.swyp.vs.member.repository.ImageAssetRepository;
 import com.swyp.vs.member.repository.LevelRepository;
 import com.swyp.vs.member.repository.MemberRepository;
+import com.swyp.vs.reward.RewardQuery;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -22,13 +27,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberService implements MemberQuery {
 
     private static final int DEFAULT_LEVEL_NUMBER = 1;
-    private static final String DEFAULT_PROFILE_OBJECT_KEY = "profiles/default.png";
-
+    private static final int DEFAULT_PROFILE_IMAGE_ID = 1;
     private final MemberRepository members;
     private final ConsentRepository consents;
     private final LevelRepository levels;
-    private final ImageAssetRepository imageAssets;
     private final NicknameGenerator nicknameGenerator;
+    private final RewardQuery rewards;
 
     /**
      * 카카오 회원번호로 기존 회원 조회한다.
@@ -55,12 +59,9 @@ public class MemberService implements MemberQuery {
         var level = levels.findByLevelNumber(DEFAULT_LEVEL_NUMBER)
                 .orElseThrow(() -> new IllegalStateException("가입 기본 레벨이 없습니다."));
 
-        var profileImage = imageAssets
-                .findFirstByObjectKeyOrderByIdAsc(DEFAULT_PROFILE_OBJECT_KEY)
-                .orElseThrow(() -> new IllegalStateException("가입 기본 프로필 이미지가 없습니다."));
-
         String nickname = nicknameGenerator.generateAvailable();
-        Member member = new Member(subject, nickname, deviceId, level.getId(), profileImage.getId());
+
+        Member member = new Member(subject, nickname, deviceId, level.getId(), DEFAULT_PROFILE_IMAGE_ID);
 
         // 30 이내에 재가입한 회원의 첫 행동 보너스를 제한
         if (!firstBonusEligible) {
@@ -158,5 +159,53 @@ public class MemberService implements MemberQuery {
     public boolean isFirstBonusEligible(long memberId) {
 
         return members.findById(memberId).map(Member::isFirstBonusEligible).orElse(false);
+    }
+
+    /**
+     * 내 정보 조회
+     */
+    public MemberProfileResponse getMyProfile(long memberId) {
+        Member member = members.findById(memberId).orElseThrow(() -> new IllegalStateException("회원을 찾을 수 없습니다."));
+
+        Level currentLevel =
+                levels.findById(member.getLevelId()).orElseThrow(() -> new IllegalStateException("회원 레벨을 찾을 수 없습니다."));
+
+        int totalPoints = rewards.getTotalPoints(memberId);
+
+        Level nextLevel = levels.findAllByOrderByLevelNumberAsc().stream()
+                .filter(level -> level.getLevelNumber() > currentLevel.getLevelNumber())
+                .findFirst()
+                .orElse(null);
+
+        Integer pointsToNextLevel = nextLevel == null ? null : nextLevel.getMinPoints() - totalPoints;
+
+        return new MemberProfileResponse(
+                member.getNickname(),
+                member.getImgProfile(),
+                currentLevel.getLevelNumber(),
+                currentLevel.getName(),
+                totalPoints,
+                nextLevel == null ? null : nextLevel.getName(),
+                pointsToNextLevel);
+    }
+
+    /**
+     * 내가 쓴 사연 개수 조회하기
+     */
+    public MyPollCountResponse getMyPollCount(long memberId) {
+        return MyPollCountResponse.from(members.countPublicPollsByAuthorId(memberId));
+    }
+
+    /**
+     * 내 이미지 바꾸기
+     */
+    @Transactional
+    public ChangeProfileImageResponse changeProfileImage(long memberId, ChangeProfileImageRequest request) {
+
+        Member member = members.findById(memberId).orElseThrow(() -> new IllegalStateException("회원을 찾을 수 없습니다."));
+
+        member.changeProfileImage(request.imgProfile());
+
+        return ChangeProfileImageResponse.from(member.getImgProfile());
     }
 }

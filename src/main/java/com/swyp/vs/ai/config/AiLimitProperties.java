@@ -7,4 +7,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties(prefix = "vs.ai")
 public record AiLimitProperties(
         @DefaultValue("15") int dailyLimit,
-        @DefaultValue("10") int dailyFailureLimit) {}
+        @DefaultValue("10") int dailyFailureLimit,
+        @DefaultValue("10") int textCheckDailyLimit) {}

@@ -32,7 +32,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleBusiness(BusinessException e) {
         ErrorCode errorCode = e.getErrorCode();
         log.warn("business exception: {}", errorCode.name());
-        return problem(errorCode);
+        ProblemDetail problem = problem(errorCode);
+        if (!e.getErrors().isEmpty()) {
+            problem.setProperty(ERRORS, e.getErrors());
+        }
+        return problem;
     }
 
     @ExceptionHandler(Exception.class)

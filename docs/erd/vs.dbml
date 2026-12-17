@@ -3,7 +3,6 @@ Project teamvs {
 }
 
 
-
 Table member {
   id bigint [not null, increment, pk]
   kakao_subject varchar(191) [not null, unique] //카카오가 내려준 회원번호.
@@ -11,13 +10,14 @@ Table member {
   device_id bigint [not null, unique]
   role varchar(16) [not null, default: 'USER'] //USER, ADMIN. ADMIN은 DB에서 수동 부여
   level_id bigint [not null]
-  image_id bigint [not null]
+  img_profile int [not null] //sy: 프로필 id 저장
   first_bonus_eligible boolean [not null, default: true] //가입 당시의 첫 행동 보너스 지급 자격을 저장하는 컬럼
   created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
   updated_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`, note: 'ON UPDATE CURRENT_TIMESTAMP(6)']
 
   checks {
     `role IN ('USER', 'ADMIN')`
+    `img_profile BETWEEN 1 AND 9`
   }
 }
 
@@ -113,8 +113,7 @@ Table badge {
   hint varchar(255) [not null]
   code varchar(64) [not null]
   description text [not null]
-  image_id bigint [not null]
-}
+ }
 
 Table member_badge {
   member_id bigint [not null]
@@ -131,17 +130,7 @@ Table member_badge {
     `is_seen IN (0, 1)`
   }
 }
-Table image_asset {
-  id bigint [not null, increment, pk]
-  object_key varchar(1024) [not null]
-  content_type varchar(127) [not null]
-  size_bytes bigint [not null]
-  created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
 
-  checks {
-    `size_bytes > 0`
-  }
-}
 
 Table level {
   id bigint [not null, increment, pk]
@@ -149,9 +138,7 @@ Table level {
   name varchar(80) [not null]
   short_name varchar(40) [not null]
   min_points int [not null, unique]
-  image_id bigint [not null]
-
-  checks {
+    checks {
     `level_number BETWEEN 1 AND 7`
     `min_points >= 0`
   }
@@ -470,16 +457,12 @@ Table poll_pass{
 }
 
 //외래키
-Ref: level.image_id > image_asset.id [delete: restrict]
-
 Ref: member.level_id > level.id [delete: restrict]
-Ref: member.image_id > image_asset.id [delete: restrict]
 Ref: member.device_id > device.id [delete : restrict]
 
 Ref: consent.member_id > member.id [delete: cascade]
-Ref: badge.image_id > image_asset.id [delete: restrict]
 
-Ref: member_badge.member_id > member.id [delete: set null] //new 집계용 유지
+Ref: member_badge.member_id > member.id [delete: set null] //  집계용 유지
 Ref: member_badge.badge_id > badge.id [delete: restrict]
 
 Ref: attendance.member_id > member.id [delete: cascade]
@@ -488,7 +471,7 @@ Ref: reason_option.poll_id > poll.id [delete: cascade]
 
 Ref: poll.id - ai_verdict.poll_id [delete: cascade]
 Ref: poll.author_device_id > device.id [delete: set null]
-Ref: poll.author_id > member.id [delete: cascade] //new 탈퇴한 멤버가 쓴 사연 삭제
+Ref: poll.author_id > member.id [delete: cascade] //  탈퇴한 멤버가 쓴 사연 삭제
 
 Ref: ai_call.member_id > member.id [delete: cascade]
 Ref: ai_call.poll_id > poll.id [delete: set null]

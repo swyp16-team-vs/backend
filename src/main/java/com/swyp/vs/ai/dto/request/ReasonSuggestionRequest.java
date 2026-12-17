@@ -3,6 +3,7 @@ package com.swyp.vs.ai.dto.request;
 import com.swyp.vs.ai.domain.JudgeType;
 import com.swyp.vs.ai.domain.ReasonScope;
 import com.swyp.vs.ai.domain.Side;
+import com.swyp.vs.common.validation.CodePoints;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;

@@ -60,6 +60,15 @@ public class AiCall {
         return call;
     }
 
+    public static AiCall pendingTextCheck(long memberId, Instant now) {
+        AiCall call = new AiCall();
+        call.memberId = memberId;
+        call.type = AiCallType.TEXT_CHECK;
+        call.status = AiCallStatus.PENDING;
+        call.requestedAt = now;
+        return call;
+    }
+
     public void succeed(String result) {
         this.status = AiCallStatus.READY;
         this.result = result;

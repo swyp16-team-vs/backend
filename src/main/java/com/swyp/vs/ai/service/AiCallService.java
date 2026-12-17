@@ -1,5 +1,6 @@
 package com.swyp.vs.ai.service;
 
+import com.swyp.vs.ai.TextCheckAiCalls;
 import com.swyp.vs.ai.config.AiLimitProperties;
 import com.swyp.vs.ai.domain.AiCall;
 import com.swyp.vs.ai.domain.AiCallStatus;
@@ -15,6 +16,7 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -24,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class AiCallService {
+public class AiCallService implements TextCheckAiCalls {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
@@ -56,11 +58,39 @@ public class AiCallService {
         return new ReasonCallSlot(call.getId(), (int) (limits.dailyLimit() - used - 1));
     }
 
+    /** 이유 생성과 같은 방식으로 회원 행을 잠근 뒤 오늘(KST) 검사 기록을 센다. 상한을 넘으면 기록을 남기지 않는다. */
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public OptionalLong reserve(long memberId) {
+        if (!members.lockForSessionChange(memberId)) {
+            throw new IllegalStateException("회원이 없습니다.");
+        }
+        Instant now = clock.instant();
+        // 실패한 호출도 실제로 나간 요청이므로 상한에 센다.
+        long used = calls.countSince(
+                memberId,
+                AiCallType.TEXT_CHECK,
+                List.of(AiCallStatus.PENDING, AiCallStatus.READY, AiCallStatus.FAILED),
+                startOfToday(now));
+        if (used >= limits.textCheckDailyLimit()) {
+            return OptionalLong.empty();
+        }
+        return OptionalLong.of(
+                calls.save(AiCall.pendingTextCheck(memberId, now)).getId());
+    }
+
+    @Override
+    @Transactional
+    public void succeed(long callId) {
+        calls.findById(callId).orElseThrow().succeed(null);
+    }
+
     @Transactional
     public void succeed(long callId, String result) {
         calls.findById(callId).orElseThrow().succeed(result);
     }
 
+    @Override
     @Transactional
     public void fail(long callId) {
         calls.findById(callId).orElseThrow().fail();

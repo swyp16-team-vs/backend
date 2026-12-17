@@ -2,6 +2,7 @@ package com.swyp.vs.auth.service;
 
 import static com.swyp.vs.auth.exception.AuthErrorCode.AUTH_REQUIRED;
 
+import com.swyp.vs.auth.WithdrawalQuery;
 import com.swyp.vs.auth.domain.WithdrawalGuard;
 import com.swyp.vs.auth.repository.OauthLoginAttemptRepository;
 import com.swyp.vs.auth.repository.RefreshTokenRepository;
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class WithdrawalService { // 공통 탈퇴 접수
+public class WithdrawalService implements WithdrawalQuery { // 공통 탈퇴 접수
 
     private final OauthLoginAttemptRepository attempts;
     private final RefreshTokenRepository refreshTokens;
@@ -57,6 +58,14 @@ public class WithdrawalService { // 공통 탈퇴 접수
     public boolean isWithdrawalRequested(long memberId) {
 
         return withdrawals.existsByMemberId(memberId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requireNotWithdrawing(long memberId) {
+        if (withdrawals.existsByMemberId(memberId)) {
+            throw new BusinessException(AUTH_REQUIRED);
+        }
     }
 
     /**

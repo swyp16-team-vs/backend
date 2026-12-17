@@ -31,7 +31,4 @@ public class Level {
 
     @Column(name = "min_points", nullable = false)
     private int minPoints; // 해당 레벨을 달성하기 위한 최소 포인트
-
-    @Column(name = "image_id", nullable = false)
-    private Long imageId;
 }

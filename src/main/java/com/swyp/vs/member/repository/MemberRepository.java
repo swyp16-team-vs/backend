@@ -51,4 +51,13 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
                     LIMIT 200
                     """, nativeQuery = true)
     int purgeDeletedPolls(@Param("cutoff") Instant cutoff);
+
+    // 내가 쓴 사연 개수(공개 사연)
+    @Query(value = """
+                SELECT COUNT(*)
+                FROM poll
+                WHERE author_id = :memberId
+                  AND visibility = 'PUBLIC'
+                """, nativeQuery = true)
+    int countPublicPollsByAuthorId(@Param("memberId") long memberId);
 }
