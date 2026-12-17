@@ -8,6 +8,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -66,6 +68,28 @@ public interface PollRepository extends JpaRepository<Poll, Long> {
             Long memberId,
             Long deviceId,
             Limit limit);
+
+    /** 삭제되지 않은 내 사연 중 마감 시각이 (expiresAfter, expiresUntil] 안인 것을 최신순으로 조회한다. */
+    @Query("""
+            select p from Poll p
+            where p.authorId = :authorId
+              and p.visibility <> com.swyp.vs.poll.domain.Visibility.DELETED
+              and p.expiresAt > :expiresAfter
+              and p.expiresAt <= :expiresUntil
+            order by p.createdAt desc, p.id desc
+            """)
+    Page<Poll> findMine(Long authorId, Instant expiresAfter, Instant expiresUntil, Pageable pageable);
+
+    /** 삭제되지 않은 내 사연 전체의 진행 중, 마감 건수. 숨김과 검수 대기도 센다. */
+    @Query("""
+            select new com.swyp.vs.poll.repository.MyPollCounts(
+                coalesce(sum(case when p.expiresAt > :now then 1 else 0 end), 0),
+                coalesce(sum(case when p.expiresAt <= :now then 1 else 0 end), 0))
+            from Poll p
+            where p.authorId = :authorId
+              and p.visibility <> com.swyp.vs.poll.domain.Visibility.DELETED
+            """)
+    MyPollCounts countMine(Long authorId, Instant now);
 
     /** 같은 사연에 대한 동시 요청을 순서대로 처리한다. 사연 행을 먼저, 판결 행을 나중에 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
