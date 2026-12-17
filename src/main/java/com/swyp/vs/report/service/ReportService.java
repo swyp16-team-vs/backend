@@ -8,14 +8,19 @@ import com.swyp.vs.poll.PollModeration;
 import com.swyp.vs.poll.PollModeration.LockedPoll;
 import com.swyp.vs.report.domain.Report;
 import com.swyp.vs.report.domain.ReportReason;
+import com.swyp.vs.report.domain.ReportReceived;
+import com.swyp.vs.report.domain.ReportReceived.HideCause;
 import com.swyp.vs.report.domain.ReportTargetType;
 import com.swyp.vs.report.dto.response.ReportResponse;
 import com.swyp.vs.report.exception.ReportErrorCode;
 import com.swyp.vs.report.repository.ReportRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +40,7 @@ public class ReportService {
     private final ReportRepository reports;
     private final PollModeration polls;
     private final ModerationQuery moderation;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     /**
@@ -69,10 +75,37 @@ public class ReportService {
 
         Report report = reports.save(Report.create(deviceId, memberId, targetType, pollId, reason, clock.instant()));
         moderation.openReviewIfAbsent(ReviewTarget.POLL, pollId);
-        if (report.hidesImmediately() || reachesThreshold(targetType, pollId)) {
-            polls.hide(pollId);
+
+        // 마지막 운영자 결정 이후 접수된 신고만 센다. 사유 종류는 보지 않는다.
+        Instant since = moderation
+                .findLastDecidedAt(ReviewTarget.valueOf(targetType.name()), pollId)
+                .orElse(null);
+        HideCause hideCause = hideCause(report, targetType, pollId, since);
+        Map<ReportReason, Long> reasonCounts = Map.of();
+        if (hideCause != null && polls.hide(pollId)) {
+            reasonCounts = reasonCounts(targetType, pollId, since);
+        } else {
+            hideCause = null;
         }
+        events.publishEvent(new ReportReceived(targetType, targetId, reason, hideCause, reasonCounts));
         return new ReportResult(ReportResponse.from(report, targetId), true);
+    }
+
+    private HideCause hideCause(Report report, ReportTargetType targetType, long targetId, Instant since) {
+        if (report.hidesImmediately()) {
+            return HideCause.RIGHTS_VIOLATION_BY_MEMBER;
+        }
+        if (reports.countSince(targetType, targetId, since) >= HIDE_THRESHOLD) {
+            return HideCause.THRESHOLD;
+        }
+        return null;
+    }
+
+    private Map<ReportReason, Long> reasonCounts(ReportTargetType targetType, long targetId, Instant since) {
+        Map<ReportReason, Long> counts = new EnumMap<>(ReportReason.class);
+        reports.countByReasonSince(targetType, targetId, since)
+                .forEach(count -> counts.put(count.reason(), count.count()));
+        return counts;
     }
 
     private Optional<Report> findExisting(ReportTargetType targetType, long targetId, Long memberId, long deviceId) {
@@ -81,14 +114,6 @@ public class ReportService {
             return byDevice;
         }
         return reports.findByTargetTypeAndTargetIdAndMemberId(targetType, targetId, memberId);
-    }
-
-    /** 마지막 운영자 결정 이후 접수된 신고만 센다. 사유 종류는 보지 않는다. */
-    private boolean reachesThreshold(ReportTargetType targetType, long targetId) {
-        Instant since = moderation
-                .findLastDecidedAt(ReviewTarget.valueOf(targetType.name()), targetId)
-                .orElse(null);
-        return reports.countSince(targetType, targetId, since) >= HIDE_THRESHOLD;
     }
 
     /** @param created 새로 접수했으면 true, 반복 신고면 false */

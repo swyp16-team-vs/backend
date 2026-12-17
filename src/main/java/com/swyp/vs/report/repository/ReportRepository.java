@@ -3,6 +3,7 @@ package com.swyp.vs.report.repository;
 import com.swyp.vs.report.domain.Report;
 import com.swyp.vs.report.domain.ReportTargetType;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -22,4 +23,15 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
               and (:since is null or r.createdAt > :since)
             """)
     long countSince(ReportTargetType targetType, Long targetId, Instant since);
+
+    /** 알림에 담을 사유별 건수. {@link #countSince}와 같은 기준으로 센다. */
+    @Query("""
+            select new com.swyp.vs.report.repository.ReasonCount(r.reason, count(r))
+            from Report r
+            where r.targetType = :targetType
+              and r.targetId = :targetId
+              and (:since is null or r.createdAt > :since)
+            group by r.reason
+            """)
+    List<ReasonCount> countByReasonSince(ReportTargetType targetType, Long targetId, Instant since);
 }

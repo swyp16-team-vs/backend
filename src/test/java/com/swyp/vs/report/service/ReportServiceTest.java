@@ -2,11 +2,18 @@ package com.swyp.vs.report.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.CommonErrorCode;
 import com.swyp.vs.common.exception.ErrorCode;
+import com.swyp.vs.common.notification.AlertNotifier;
 import com.swyp.vs.poll.domain.Category;
 import com.swyp.vs.poll.domain.JudgeType;
 import com.swyp.vs.poll.domain.Poll;
@@ -39,6 +46,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /** 동시 신고에서 행 잠금을 확인하려고 테스트 트랜잭션 없이 실제로 커밋한다. 사연마다 새로 만들어 테스트끼리 섞이지 않는다. */
 @SpringBootTest
@@ -55,6 +63,9 @@ class ReportServiceTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @MockitoBean
+    private AlertNotifier notifier;
 
     private final List<Long> memberIds = new ArrayList<>();
     private final List<Long> deviceIds = new ArrayList<>();
@@ -92,6 +103,17 @@ class ReportServiceTest {
         assertThat(countReports()).isEqualTo(1);
         assertThat(countPendingReviews()).isEqualTo(1);
         assertThat(visibility()).isEqualTo("PUBLIC");
+        verify(notifier, timeout(3000)).send("[신고 접수] 대상=POLL, id=" + slug + ", 사유=HATE_SPEECH");
+        verify(notifier, after(500).never()).send(startsWith("[신고 숨김]"));
+    }
+
+    @Test
+    void 반복_신고는_알리지_않는다() {
+        long device = insertDevice();
+        report(null, device, ReportReason.HATE_SPEECH);
+        report(null, device, ReportReason.HATE_SPEECH);
+
+        verify(notifier, after(1000).times(1)).send(startsWith("[신고 접수]"));
     }
 
     @Test
@@ -140,13 +162,21 @@ class ReportServiceTest {
         report(insertMember(), insertDevice(), ReportReason.MEANINGLESS_CONTENT);
 
         assertThat(visibility()).isEqualTo("HIDDEN");
+        verify(notifier, timeout(3000))
+                .send(argThat(message -> message.startsWith("[신고 숨김] 대상=POLL, id=" + slug + ", 원인=신고 누적, 사유별=")
+                        && message.contains("HATE_SPEECH 1")
+                        && message.contains("PRIVACY_EXPOSURE 1")
+                        && message.contains("MEANINGLESS_CONTENT 1")));
     }
 
     @Test
-    void 로그인_사용자의_권리침해_신고는_한_건으로도_숨긴다() {
+    void 로그인_사용자의_권리침해_신고는_한_건으로도_숨기고_우선_알린다() {
         report(insertMember(), insertDevice(), ReportReason.RIGHTS_VIOLATION);
 
         assertThat(visibility()).isEqualTo("HIDDEN");
+        verify(notifier, timeout(3000)).send("[우선][신고 접수] 대상=POLL, id=" + slug + ", 사유=RIGHTS_VIOLATION");
+        verify(notifier, timeout(3000))
+                .send("[신고 숨김] 대상=POLL, id=" + slug + ", 원인=로그인 권리침해 신고, 사유별=RIGHTS_VIOLATION 1");
     }
 
     @Test
@@ -277,6 +307,8 @@ class ReportServiceTest {
         assertThat(countReports()).isEqualTo(3);
         assertThat(countPendingReviews()).isEqualTo(1);
         assertThat(visibility()).isEqualTo("HIDDEN");
+        verify(notifier, after(2000).times(1)).send(startsWith("[신고 숨김]"));
+        verify(notifier, times(3)).send(startsWith("[신고 접수]"));
     }
 
     @Test
