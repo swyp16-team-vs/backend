@@ -13,6 +13,16 @@ public interface ModerationQuery {
      */
     RegistrationCheck checkForRegistration(long memberId, StoryText story, List<String> reasonBodies);
 
+    /**
+     * 사연 수정 전 검사. 욕설과 개인정보 형식은 바뀐 문구와 보낸 이유 선택지만 확인한다.
+     * 사연 문구가 하나라도 바뀌었으면 수정 후 사연 전체로 의미 없는 내용 AI 검사를 한다. 거절과 통과 규칙은 등록과 같다.
+     *
+     * @param changed 바뀐 사연 문구. 바뀌지 않은 항목은 null
+     * @param edited 수정 후 사연 전체
+     * @param reasonBodies 보낸 이유 선택지 문구. 보내지 않았으면 빈 목록
+     */
+    RegistrationCheck checkForEdit(long memberId, StoryText changed, StoryText edited, List<String> reasonBodies);
+
     /** 개인정보 형식이 있는지 로컬에서만 확인한다. AI를 부르지 않는다. */
     boolean hasPrivacyPattern(StoryText story, List<String> reasonBodies);
 

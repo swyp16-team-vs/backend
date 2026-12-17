@@ -90,6 +90,32 @@ public class AiVerdict {
         requestedAt = now;
     }
 
+    /**
+     * 사연 내용이 바뀌어 판결을 새 revision으로 다시 만든다. 이전 판결은 숨긴다.
+     * 수정 후 재생성도 전체 시도에 세며 횟수를 초기화하지 않는다. 진행 중이던 이전 시도의 결과는
+     * 시도 번호가 달라져 저장되지 않는다.
+     *
+     * @return 새 시도를 시작했으면 true. 전체 시도를 이미 다 썼으면 FAILED와 재시도 제외로 두고 false.
+     */
+    public boolean restartForEdit(int newPollRevision, Instant now) {
+        pollRevision = newPollRevision;
+        decisionValue = null;
+        body = null;
+        model = null;
+        promptVersion = null;
+        generatedAt = null;
+        manualAttempt = false;
+        requestedAt = now;
+        if (attemptCount >= ATTEMPT_LIMIT) {
+            status = AiVerdictStatus.FAILED;
+            retryExcluded = true;
+            return false;
+        }
+        status = AiVerdictStatus.PENDING;
+        attemptCount++;
+        return true;
+    }
+
     /** 수동 상한과 전체 시도 상한 중 먼저 닿는 쪽 기준의 남은 수동 재시도 횟수 */
     public int remainingRetries() {
         return Math.max(0, Math.min(MANUAL_RETRY_LIMIT - manualRetryCount, ATTEMPT_LIMIT - attemptCount));

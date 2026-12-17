@@ -43,8 +43,29 @@ public class ModerationService implements ModerationQuery {
 
     @Override
     public RegistrationCheck checkForRegistration(long memberId, StoryText story, List<String> reasonBodies) {
+        Map<String, String> fields = fields(story, reasonBodies);
+        requireNoProfanity(fields);
+        return checkMeaning(memberId, story, fields.values().stream().anyMatch(PiiPatterns::containsPii));
+    }
+
+    @Override
+    public RegistrationCheck checkForEdit(
+            long memberId, StoryText changed, StoryText edited, List<String> reasonBodies) {
+        Map<String, String> fields = fields(changed, reasonBodies);
+        requireNoProfanity(fields);
+        boolean privacyWarning = fields.values().stream().anyMatch(PiiPatterns::containsPii);
+        boolean storyChanged = changed.title() != null
+                || changed.optionA() != null
+                || changed.optionB() != null
+                || changed.body() != null;
+        return storyChanged
+                ? checkMeaning(memberId, edited, privacyWarning)
+                : new RegistrationCheck(privacyWarning, null);
+    }
+
+    private void requireNoProfanity(Map<String, String> fields) {
         List<ValidationError> profane = new ArrayList<>();
-        fields(story, reasonBodies).forEach((field, text) -> {
+        fields.forEach((field, text) -> {
             if (profanity.detect(text)) {
                 profane.add(new ValidationError(field, PROFANITY_MESSAGE));
             }
@@ -52,8 +73,9 @@ public class ModerationService implements ModerationQuery {
         if (!profane.isEmpty()) {
             throw new BusinessException(ModerationErrorCode.MODERATION_PROFANITY_DETECTED, profane);
         }
+    }
 
-        boolean privacyWarning = hasPrivacyPattern(story, reasonBodies);
+    private RegistrationCheck checkMeaning(long memberId, StoryText story, boolean privacyWarning) {
         return switch (meaningless.check(memberId, story)) {
             case MEANINGLESS -> throw new BusinessException(ModerationErrorCode.MODERATION_MEANINGLESS_CONTENT);
             case MEANINGFUL -> new RegistrationCheck(privacyWarning, null);
@@ -74,16 +96,23 @@ public class ModerationService implements ModerationQuery {
         events.publishEvent(new ReviewQueued(slug, reason.description()));
     }
 
+    /** null인 항목은 검사 대상이 아니다. */
     private static Map<String, String> fields(StoryText story, List<String> reasonBodies) {
         Map<String, String> fields = new LinkedHashMap<>();
-        fields.put("title", story.title());
-        fields.put("optionA", story.optionA());
-        fields.put("optionB", story.optionB());
-        fields.put("body", story.body());
+        putIfPresent(fields, "title", story.title());
+        putIfPresent(fields, "optionA", story.optionA());
+        putIfPresent(fields, "optionB", story.optionB());
+        putIfPresent(fields, "body", story.body());
         for (int i = 0; i < reasonBodies.size(); i++) {
             fields.put("reasonOptions[" + i + "].body", reasonBodies.get(i));
         }
         return fields;
+    }
+
+    private static void putIfPresent(Map<String, String> fields, String field, String text) {
+        if (text != null) {
+            fields.put(field, text);
+        }
     }
 
     public record FieldText(String field, String text) {
