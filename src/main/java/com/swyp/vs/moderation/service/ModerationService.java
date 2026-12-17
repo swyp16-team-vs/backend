@@ -10,10 +10,12 @@ import com.swyp.vs.moderation.domain.ReviewTargetType;
 import com.swyp.vs.moderation.exception.ModerationErrorCode;
 import com.swyp.vs.moderation.repository.ReviewRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -94,6 +96,23 @@ public class ModerationService implements ModerationQuery {
     public void queueForReview(long pollId, String slug, ReviewReason reason) {
         reviews.save(Review.queue(ReviewTargetType.POLL, pollId, clock.instant()));
         events.publishEvent(new ReviewQueued(slug, reason.description()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean openReviewIfAbsent(ReviewTarget target, long targetId) {
+        ReviewTargetType type = ReviewTargetType.valueOf(target.name());
+        if (reviews.existsByTargetTypeAndTargetIdAndDecidedAtIsNull(type, targetId)) {
+            return false;
+        }
+        reviews.save(Review.queue(type, targetId, clock.instant()));
+        return true;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Instant> findLastDecidedAt(ReviewTarget target, long targetId) {
+        return reviews.findLastDecidedAt(ReviewTargetType.valueOf(target.name()), targetId);
     }
 
     /** null인 항목은 검사 대상이 아니다. */

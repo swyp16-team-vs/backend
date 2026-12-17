@@ -93,4 +93,29 @@ class PollTest {
 
         assertThat(poll.getDeletedAt()).isEqualTo(NOW);
     }
+
+    @Test
+    void 공개_사연을_숨기면_숨김_상태가_된다() {
+        Poll poll = PollFixtures.poll();
+
+        assertThat(poll.hide()).isTrue();
+        assertThat(poll.getVisibility()).isEqualTo(Visibility.HIDDEN);
+    }
+
+    @Test
+    void 이미_숨긴_사연은_다시_숨기지_않는다() {
+        Poll poll = PollFixtures.poll();
+        poll.hide();
+
+        assertThat(poll.hide()).isFalse();
+    }
+
+    @Test
+    void 삭제된_사연은_숨기지_않고_삭제_상태를_유지한다() {
+        Poll poll = PollFixtures.poll();
+        poll.delete(NOW);
+
+        assertThat(poll.hide()).isFalse();
+        assertThat(poll.getVisibility()).isEqualTo(Visibility.DELETED);
+    }
 }
