@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.swyp.vs.auth.controller.LoginUserArgumentResolver;
+import com.swyp.vs.auth.service.VisitorDevices;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.poll.Viewer;
 import com.swyp.vs.poll.domain.Category;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -46,6 +48,14 @@ class PollControllerTest {
     @MockitoBean
     private LoginUserArgumentResolver loginUserArgumentResolver;
 
+    @MockitoBean
+    private VisitorDevices visitors;
+
+    @BeforeEach
+    void 방문_기기_준비() {
+        given(visitors.findOrCreate(any())).willReturn(17L);
+    }
+
     @Test
     void 목록은_data와_meta를_응답하고_사연_id를_담지_않는다() throws Exception {
         var card = new PollCardResponse(
@@ -58,7 +68,7 @@ class PollControllerTest {
                 false,
                 ViewerState.VOTABLE,
                 null);
-        given(service.getPolls(Set.of(Category.DAILY, Category.LOVE), true, null, 10, Viewer.anonymous()))
+        given(service.getPolls(Set.of(Category.DAILY, Category.LOVE), true, null, 10, new Viewer(null, 17L)))
                 .willReturn(new PollPage(List.of(card), new PollListMeta(null, false, 1, Map.of(Category.DAILY, 1L))));
 
         mockMvc.perform(get("/api/v1/polls").param("category", "DAILY", "LOVE").param("openOnly", "true"))
@@ -104,7 +114,7 @@ class PollControllerTest {
                 3,
                 ViewerState.VOTABLE,
                 List.of(new PollDetailResponse.Reason("publicId", Side.values()[0], "이유")));
-        given(service.getPoll("slug", Viewer.anonymous())).willReturn(detail);
+        given(service.getPoll("slug", new Viewer(null, 17L))).willReturn(detail);
 
         mockMvc.perform(get("/api/v1/polls/slug"))
                 .andExpect(status().isOk())
