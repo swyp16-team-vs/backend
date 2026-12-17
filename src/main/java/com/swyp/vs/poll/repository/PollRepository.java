@@ -15,6 +15,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface PollRepository extends JpaRepository<Poll, Long> {
+    // 내가 쓴 사연 개수
+    int countPublicPollsByAuthorId(long memberId);
 
     Optional<Poll> findBySlug(String slug);
 

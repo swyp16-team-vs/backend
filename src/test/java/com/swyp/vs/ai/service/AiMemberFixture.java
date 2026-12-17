@@ -10,15 +10,13 @@ public final class AiMemberFixture {
     private AiMemberFixture() {}
 
     public static void create(JdbcTemplate jdbc) {
-        jdbc.update("insert into image_asset (id, object_key, content_type, size_bytes) values (?, 'a', 'b', 1)", ID);
-        jdbc.update(
-                "insert into level (id, level_number, name, short_name, min_points, image_id) values (?, 7, 'a', 'a', 9001, ?)",
-                ID,
-                ID);
+        jdbc.update("""
+                insert into level (id, level_number, name, short_name, min_points)
+                values (?, 7, 'a', 'a', 9001)
+                """, ID);
         jdbc.update("insert into device (id, visitor_cookie_digest) values (?, unhex(sha2('ai', 256)))", ID);
         jdbc.update(
-                "insert into member (id, kakao_subject, nickname, device_id, level_id, image_id) values (?, 'ai', 'ai', ?, ?, ?)",
-                ID,
+                "insert into member (id, kakao_subject, nickname, device_id, level_id, img_profile) values (?, 'ai', 'ai', ?, ?, 1)",
                 ID,
                 ID,
                 ID);
@@ -29,6 +27,5 @@ public final class AiMemberFixture {
         jdbc.update("delete from member where id = ?", ID);
         jdbc.update("delete from device where id = ?", ID);
         jdbc.update("delete from level where id = ?", ID);
-        jdbc.update("delete from image_asset where id = ?", ID);
     }
 }
