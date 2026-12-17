@@ -59,6 +59,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -92,6 +93,9 @@ class PollEditServiceTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private ThreadPoolTaskExecutor applicationTaskExecutor;
 
     @MockitoBean
     private AiTextClient client;
@@ -132,7 +136,9 @@ class PollEditServiceTest {
     }
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws InterruptedException {
+        // 이 테스트가 시작한 비동기 판결 생성이 다음 테스트의 AI 호출 검증에 섞이지 않게 끝날 때까지 기다린다.
+        awaitAsyncIdle();
         // 이유 선택지와 판결은 사연 삭제를 따라 지워진다.
         jdbc.update("delete from poll where id = ?", pollId);
         AiMemberFixture.delete(jdbc);
@@ -381,6 +387,18 @@ class PollEditServiceTest {
                        prompt_version = 'v1', generated_at = ?
                 where poll_id = ?
                 """, past(), pollId);
+    }
+
+    /** 커밋 뒤 이벤트는 수정 호출이 끝나기 전에 실행기에 들어가므로, 실행 중이거나 대기 중인 작업이 없으면 끝난 것이다. */
+    private void awaitAsyncIdle() throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (applicationTaskExecutor.getActiveCount() > 0
+                || !applicationTaskExecutor.getThreadPoolExecutor().getQueue().isEmpty()) {
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("비동기 작업이 끝나지 않았다");
+            }
+            Thread.sleep(20);
+        }
     }
 
     private Map<String, Object> pollRow() {
