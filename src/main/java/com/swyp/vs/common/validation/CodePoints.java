@@ -1,4 +1,4 @@
-package com.swyp.vs.ai.dto.request;
+package com.swyp.vs.common.validation;
 
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;

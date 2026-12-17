@@ -41,7 +41,6 @@ public class KakaoAuthService {
 
     // returnTo 허용목록(서비스 내부 경로인지 확인)
     private static final Pattern RETURN_PATH = Pattern.compile("/|/polls(?:/new|/[A-Za-z0-9_-]+/result)?");
-    private static final Pattern VISITOR_ID = Pattern.compile("[A-Za-z0-9_-]{1,128}");
     private static final Pattern OPAQUE_TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -288,7 +287,7 @@ public class KakaoAuthService {
     }
 
     private static boolean isValidVisitorId(String value) {
-        return value != null && VISITOR_ID.matcher(value).matches();
+        return VisitorDevices.isValid(value);
     }
 
     private static boolean isToken(String value) {

@@ -1,0 +1,30 @@
+package com.swyp.vs.activity;
+
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.Optional;
+
+/** 서버 이벤트 기록의 공개 통로. 원본과 같은 트랜잭션에 남기고, 본문, 자유 입력, IP, 토큰은 기록하지 않는다. */
+public interface ServerEventLog {
+
+    /** 멱등 키로 이미 기록된 사연 등록 이벤트를 찾는다. */
+    Optional<RecordedPollCreation> findPollCreation(String idempotencyKey);
+
+    /** 사연 등록을 기록한다. 호출하는 쪽의 트랜잭션에 참여한다. 같은 멱등 키가 이미 있으면 UNIQUE 위반이 난다. */
+    void recordPollCreated(
+            long memberId,
+            Long deviceId,
+            long pollId,
+            String category,
+            String idempotencyKey,
+            byte[] requestHash,
+            Instant now);
+
+    /** @param pollId 사연이 삭제돼 연결이 끊겼으면 null */
+    record RecordedPollCreation(Long pollId, byte[] requestHash) {
+
+        public boolean hasSameRequest(byte[] hash) {
+            return Arrays.equals(requestHash, hash);
+        }
+    }
+}
