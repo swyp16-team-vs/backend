@@ -177,6 +177,15 @@ public class Poll {
         return true;
     }
 
+    /** 신고나 운영 조치로 숨긴다. 공개 상태가 아니면 아무것도 바꾸지 않고 false를 돌려준다. */
+    public boolean hide() {
+        if (visibility != Visibility.PUBLIC) {
+            return false;
+        }
+        visibility = Visibility.HIDDEN;
+        return true;
+    }
+
     public boolean isDeleted() {
         return visibility == Visibility.DELETED || deletedAt != null;
     }

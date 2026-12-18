@@ -35,6 +35,10 @@ public class Review {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** 운영자 조치 API에서 기록한다. 그 전까지는 읽기만 한다. */
+    @Column(insertable = false, updatable = false)
+    private Instant decidedAt;
+
     public static Review queue(ReviewTargetType targetType, long targetId, Instant now) {
         Review review = new Review();
         review.targetType = targetType;

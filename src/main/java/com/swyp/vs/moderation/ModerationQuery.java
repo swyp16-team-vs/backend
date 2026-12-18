@@ -1,6 +1,8 @@
 package com.swyp.vs.moderation;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /** 다른 도메인이 입력 검사와 검토 대상 기록을 요청하는 통로 */
 public interface ModerationQuery {
@@ -28,6 +30,22 @@ public interface ModerationQuery {
 
     /** 운영자 검토 대상으로 기록한다. 커밋 뒤 알림을 보낸다. 호출하는 쪽의 트랜잭션에 참여한다. */
     void queueForReview(long pollId, String slug, ReviewReason reason);
+
+    /**
+     * 결정 전 검토가 없으면 새로 만든다. 알림은 보내지 않는다. 호출하는 쪽의 트랜잭션에 참여한다.
+     * 확인과 생성 사이에 끼어들지 않도록 대상 행을 잠근 트랜잭션 안에서 부른다.
+     *
+     * @return 새로 만들었으면 true
+     */
+    boolean openReviewIfAbsent(ReviewTarget target, long targetId);
+
+    /** 대상에 대한 마지막 운영자 결정 시각. 결정한 적이 없으면 빈 값이다. */
+    Optional<Instant> findLastDecidedAt(ReviewTarget target, long targetId);
+
+    enum ReviewTarget {
+        POLL,
+        OPINION
+    }
 
     enum ReviewReason {
         AI_FAILED("AI 검사 실패 또는 시간 초과"),
