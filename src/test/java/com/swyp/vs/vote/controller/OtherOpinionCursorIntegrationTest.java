@@ -154,6 +154,85 @@ class OtherOpinionCursorIntegrationTest {
                 .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()));
     }
 
+    @Test
+    void 작성_시각이_다르면_vote_id가_커도_오래된_의견이_뒤에_나온다() throws Exception {
+        //오래된 의견이 뒤에 나와야합니다.
+        List<String> sameTimeIds = insertPublicOpinions(21);
+        String olderId = insertOpinion(slug, "PUBLIC");
+        db.update("""
+            UPDATE other_opinion
+            SET created_at = created_at - INTERVAL 1 SECOND
+            WHERE public_id = ?
+            """, olderId);
+
+        String firstJson = page(null)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.totalCount").value(22))
+            .andExpect(jsonPath("$.data.otherOpinions", hasSize(20)))
+            .andExpect(jsonPath("$.data.otherOpinions[0].publicId").value(sameTimeIds.get(20)))
+            .andExpect(jsonPath("$.meta.nextCursor").value(sameTimeIds.get(1)))
+            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        String cursor = JsonPath.read(firstJson, "$.meta.nextCursor");
+
+        page(cursor)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.otherOpinions", hasSize(2)))
+            .andExpect(jsonPath("$.data.otherOpinions[0].publicId").value(sameTimeIds.get(0)))
+            .andExpect(jsonPath("$.data.otherOpinions[1].publicId").value(olderId))
+            .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()));
+    }
+
+    @Test
+    void 첫_페이지_조회_후_새_의견이_생겨도_기존_커서에서_이어서_조회한다() throws Exception {
+        //사용자가 첫페이질르 본 뒤 최신 의견이 1개 더 추가된다.
+        //기존 커서로 스크롤하면 원래 남아있던 1개가 나와야하고
+        //바텀시트를 다시 열면 새 의견이 맨 위에 떠야한다.
+        List<String> originalIds = insertPublicOpinions(21);
+
+        String firstJson = page(null)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.totalCount").value(21))
+            .andExpect(jsonPath("$.meta.nextCursor").value(originalIds.get(1)))
+            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        String cursor = JsonPath.read(firstJson, "$.meta.nextCursor");
+
+        String newestId = insertOpinion(slug, "PUBLIC");
+        db.update("""
+            UPDATE other_opinion
+            SET created_at = created_at + INTERVAL 1 SECOND
+            WHERE public_id = ?
+            """, newestId);
+
+        page(cursor)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.totalCount").value(22))
+            .andExpect(jsonPath("$.data.otherOpinions", hasSize(1)))
+            .andExpect(jsonPath("$.data.otherOpinions[0].publicId").value(originalIds.get(0)))
+            .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()));
+
+        page(null)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.otherOpinions[0].publicId").value(newestId));
+    }
+
+    @Test
+    void 진행_중인_사연의_미투표자는_잘못된_커서를_보내도_403을_받는다() throws Exception {
+        //열람 권한이 없다면 403을 무조건 받는다.
+        db.update("""
+            UPDATE poll
+            SET expires_at = UTC_TIMESTAMP(6) + INTERVAL 1 DAY
+            WHERE slug = ?
+            """, slug);
+
+        String unknownCursor = RandomIds.generate();
+
+        page(unknownCursor)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("VOTE_RESULT_NOT_AVAILABLE"));
+    }
+
     private ResultActions page(String cursor) throws Exception {
         var request = get(URL, slug).cookie(visitor);
         if (cursor != null) {
