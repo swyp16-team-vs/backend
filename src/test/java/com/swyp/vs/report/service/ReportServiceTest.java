@@ -284,11 +284,6 @@ class ReportServiceTest {
     }
 
     @Test
-    void 기기를_모르면_400으로_거절한다() {
-        assertError(() -> report(null, null, ReportReason.HATE_SPEECH), CommonErrorCode.COMMON_BAD_REQUEST);
-    }
-
-    @Test
     void 여러_기기가_동시에_신고해도_세_건까지만_접수하고_한_번만_숨긴다() throws Exception {
         List<Long> devices = new ArrayList<>();
         for (int i = 0; i < THREADS; i++) {
@@ -323,7 +318,7 @@ class ReportServiceTest {
         assertThat(countPendingReviews()).isEqualTo(1);
     }
 
-    private ReportResult report(Long memberId, Long deviceId, ReportReason reason) {
+    private ReportResult report(Long memberId, long deviceId, ReportReason reason) {
         return service.report(memberId, deviceId, ReportTargetType.POLL, slug, reason);
     }
 

@@ -1,7 +1,6 @@
 package com.swyp.vs.report.service;
 
 import com.swyp.vs.common.exception.BusinessException;
-import com.swyp.vs.common.exception.CommonErrorCode;
 import com.swyp.vs.moderation.ModerationQuery;
 import com.swyp.vs.moderation.ModerationQuery.ReviewTarget;
 import com.swyp.vs.poll.PollModeration;
@@ -45,15 +44,11 @@ public class ReportService {
 
     /**
      * @param memberId 로그인 신고면 회원 id, 아니면 null
-     * @param deviceId visitor_id 쿠키의 기기 id. 쿠키가 없으면 null이고 400으로 거절한다
+     * @param deviceId visitor_id 쿠키의 기기 id
      */
     @Transactional
     public ReportResult report(
-            Long memberId, Long deviceId, ReportTargetType targetType, String targetId, ReportReason reason) {
-        if (deviceId == null) {
-            // 첫 요청에서 기기를 확보하는 방문자 필터(#63)가 들어오면 생기지 않는 경우다.
-            throw new BusinessException(CommonErrorCode.COMMON_BAD_REQUEST);
-        }
+            Long memberId, long deviceId, ReportTargetType targetType, String targetId, ReportReason reason) {
         Report.requireAllowed(targetType, reason);
         if (targetType != ReportTargetType.POLL) {
             // 기타 의견 신고는 투표(#57) 구현 후 연결한다.
