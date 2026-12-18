@@ -24,6 +24,9 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ReasonOption {
 
+    /** 서버가 쪽마다 붙이는 "기타" 선택지 문구. */
+    public static final String OTHER_BODY = "기타: 자유로운 의견";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

@@ -60,6 +60,7 @@ public class PollController {
 
     @GetMapping
     public ApiResponse<List<PollCardResponse>> getPolls(
+            @LoginUser(optional = true) AuthenticatedMember member,
             @VisitorDevice Long deviceId,
             @RequestParam(required = false) Set<Category> category,
             @RequestParam(defaultValue = "false") boolean openOnly,
@@ -67,23 +68,34 @@ public class PollController {
             @RequestParam(defaultValue = "10") @Min(1) @Max(20) int size) {
 
         PollPage page = pollBrowseService.getPolls(
-                category == null ? Set.of() : category, openOnly, cursor, size, new Viewer(null, deviceId));
+                category == null ? Set.of() : category, openOnly, cursor, size, viewer(member, deviceId));
         return ApiResponse.of(page.items(), page.meta());
     }
 
     @GetMapping("/{slug}")
-    public ApiResponse<PollDetailResponse> getPoll(@PathVariable String slug, @VisitorDevice Long deviceId) {
-        return ApiResponse.of(pollBrowseService.getPoll(slug, new Viewer(null, deviceId)));
+    public ApiResponse<PollDetailResponse> getPoll(
+            @PathVariable String slug,
+            @LoginUser(optional = true) AuthenticatedMember member,
+            @VisitorDevice Long deviceId) {
+        return ApiResponse.of(pollBrowseService.getPoll(slug, viewer(member, deviceId)));
     }
 
     @GetMapping("/{slug}/next")
-    public ApiResponse<NextPollResponse> getNextPoll(@PathVariable String slug, @VisitorDevice Long deviceId) {
+    public ApiResponse<NextPollResponse> getNextPoll(
+            @PathVariable String slug,
+            @LoginUser(optional = true) AuthenticatedMember member,
+            @VisitorDevice Long deviceId) {
         return ApiResponse.of(
-                pollBrowseService.findNext(slug, new Viewer(null, deviceId)).orElse(null));
+                pollBrowseService.findNext(slug, viewer(member, deviceId)).orElse(null));
     }
 
     @GetMapping("/{slug}/preview")
     public ApiResponse<PollPreviewResponse> getPreview(@PathVariable String slug) {
         return ApiResponse.of(pollBrowseService.getPreview(slug));
+    }
+
+    /** 로그인하지 않았으면 회원 없이 기기로만 조회자를 식별한다. */
+    private static Viewer viewer(AuthenticatedMember member, Long deviceId) {
+        return new Viewer(member == null ? null : member.memberId(), deviceId);
     }
 }

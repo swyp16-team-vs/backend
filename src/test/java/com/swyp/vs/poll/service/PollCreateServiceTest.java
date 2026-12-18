@@ -156,6 +156,20 @@ class PollCreateServiceTest {
     }
 
     @Test
+    void 요청에_기타_문구가_있으면_빼고_서버가_쪽마다_한_번만_붙인다() {
+        create(
+                key(),
+                requestWith(List.of(
+                        new ReasonOptionInput(Side.A, "짜장면이 더 든든해요", false),
+                        new ReasonOptionInput(Side.A, "기타: 자유로운 의견", false),
+                        new ReasonOptionInput(Side.B, " 기타: 자유로운 의견 ", false))));
+
+        assertThat(jdbc.queryForList(
+                        "select concat(side, ':', body) from reason_option order by side, display_order", String.class))
+                .containsExactly("A:짜장면이 더 든든해요", "A:기타: 자유로운 의견", "B:기타: 자유로운 의견");
+    }
+
+    @Test
     void 정도형은_공통_이유_뒤에_기타_한_줄만_붙인다() {
         var request = new CreatePollRequest(
                 "친구가 답장을 안 해요",

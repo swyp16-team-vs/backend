@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.common.exception.BusinessException;
-import com.swyp.vs.common.exception.CommonErrorCode;
 import com.swyp.vs.common.exception.ErrorCode;
 import com.swyp.vs.poll.domain.Category;
 import com.swyp.vs.poll.domain.JudgeType;
@@ -160,11 +159,6 @@ class ShareTokenServiceTest {
         assertError(() -> service.issue(slug, null, device), PollErrorCode.POLL_DELETED);
 
         assertThat(countLinks()).isZero();
-    }
-
-    @Test
-    void 기기를_모르면_400으로_거절한다() {
-        assertError(() -> service.issue(slug, insertMember(), null), CommonErrorCode.COMMON_BAD_REQUEST);
     }
 
     @Test

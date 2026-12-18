@@ -1,6 +1,7 @@
 package com.swyp.vs.poll;
 
 import com.swyp.vs.common.exception.BusinessException;
+import com.swyp.vs.poll.domain.ReasonOption;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import java.util.List;
 import java.util.Optional;
@@ -17,7 +18,13 @@ public interface PollQuery {
     List<ReasonOptionSummary> findReasonOptions(long pollId);
 
     // id 는 내부 키, publicId 는 프론트가 제출하는 식별자
-    record ReasonOptionSummary(long id, String publicId, String side, String body) {}
+    record ReasonOptionSummary(long id, String publicId, String side, String body) {
+
+        /** "기타: 자유로운 의견" 선택지인지. 서버가 등록, 수정 때 쪽마다 붙이며, 구분 칼럼이 없어 문구로 판별한다. 기타 선택과 기타 의견 일치 검증에 쓴다. */
+        public boolean isOther() {
+            return ReasonOption.OTHER_BODY.equals(body);
+        }
+    }
 
     // 두 함수를 통해 ai 판결 결과를 조회한다.
     Optional<AiVerdictSummary> findReadyAiVerdict(long pollId);

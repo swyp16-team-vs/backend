@@ -14,7 +14,7 @@ import java.util.List;
 /** 등록과 수정이 함께 쓰는 이유 선택지 규칙. "기타"는 서버가 붙인다. */
 final class ReasonOptions {
 
-    static final String OTHER_REASON = "기타: 자유로운 의견";
+    static final String OTHER_REASON = ReasonOption.OTHER_BODY;
     private static final int BINARY_REASONS_PER_SIDE = 3;
     private static final int SCALE_REASONS = 6;
 

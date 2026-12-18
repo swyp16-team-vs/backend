@@ -70,12 +70,17 @@ class ReportServiceTest {
     private final List<Long> memberIds = new ArrayList<>();
     private final List<Long> deviceIds = new ArrayList<>();
     private final List<Long> pollIds = new ArrayList<>();
+    private final List<Long> opinionIds = new ArrayList<>();
     private long pollId;
     private String slug;
 
     /** 신고와 검토는 FK가 없어 직접 지운다. 커밋한 데이터를 지워 고정 id로 기기를 넣는 다른 테스트와 겹치지 않게 한다. */
     @AfterEach
     void tearDown() {
+        opinionIds.forEach(id -> {
+            jdbc.update("DELETE FROM report WHERE target_type = 'OPINION' AND target_id = ?", id);
+            jdbc.update("DELETE FROM review WHERE target_type = 'OPINION' AND target_id = ?", id);
+        });
         pollIds.forEach(id -> {
             jdbc.update("DELETE FROM report WHERE target_type = 'POLL' AND target_id = ?", id);
             jdbc.update("DELETE FROM review WHERE target_type = 'POLL' AND target_id = ?", id);
@@ -268,12 +273,64 @@ class ReportServiceTest {
     }
 
     @Test
-    void 기타_의견_신고는_아직_대상이_없어_404다() {
+    void 기타_의견_신고는_저장하고_의견_검토를_만든다() {
+        Opinion opinion = insertOpinion();
+
+        ReportResult result = reportOpinion(opinion, insertDevice(), ReportReason.SPAM);
+
+        assertThat(result.created()).isTrue();
+        assertThat(result.response().targetType()).isEqualTo(ReportTargetType.OPINION);
+        assertThat(result.response().targetId()).isEqualTo(opinion.publicId());
+        assertThat(countReports("OPINION", opinion.id())).isEqualTo(1);
+        assertThat(countPendingReviews("OPINION", opinion.id())).isEqualTo(1);
+        assertThat(opinionVisibility(opinion)).isEqualTo("PUBLIC");
+        assertThat(visibility()).isEqualTo("PUBLIC");
+        verify(notifier, timeout(3000)).send("[신고 접수] 대상=OPINION, id=" + opinion.publicId() + ", 사유=SPAM");
+    }
+
+    @Test
+    void 기타_의견은_세_건이_쌓이면_숨기고_사연은_그대로_둔다() {
+        Opinion opinion = insertOpinion();
+        reportOpinion(opinion, insertDevice(), ReportReason.SPAM);
+        reportOpinion(opinion, insertDevice(), ReportReason.OFF_TOPIC);
+        reportOpinion(opinion, insertDevice(), ReportReason.ABUSIVE_LANGUAGE);
+
+        assertThat(opinionVisibility(opinion)).isEqualTo("HIDDEN");
+        assertThat(visibility()).isEqualTo("PUBLIC");
+        verify(notifier, timeout(3000))
+                .send(argThat(
+                        message -> message.startsWith("[신고 숨김] 대상=OPINION, id=" + opinion.publicId() + ", 원인=신고 누적")
+                                && message.contains("SPAM 1")
+                                && message.contains("OFF_TOPIC 1")
+                                && message.contains("ABUSIVE_LANGUAGE 1")));
+    }
+
+    @Test
+    void 없거나_공개되지_않은_기타_의견은_새로_신고하지_않는다() {
+        Opinion opinion = insertOpinion();
+        long reported = insertDevice();
+        reportOpinion(opinion, reported, ReportReason.SPAM);
+        jdbc.update("UPDATE other_opinion SET visibility = 'HIDDEN' WHERE vote_id = ?", opinion.id());
         long device = insertDevice();
 
         assertError(
-                () -> service.report(null, device, ReportTargetType.OPINION, "opinion", ReportReason.SPAM),
+                () -> service.report(null, device, ReportTargetType.OPINION, "missing", ReportReason.SPAM),
                 ReportErrorCode.REPORT_TARGET_NOT_FOUND);
+        assertError(() -> reportOpinion(opinion, device, ReportReason.SPAM), ReportErrorCode.REPORT_TARGET_NOT_FOUND);
+        assertThat(reportOpinion(opinion, reported, ReportReason.SPAM).created())
+                .isFalse();
+        assertThat(countReports("OPINION", opinion.id())).isEqualTo(1);
+    }
+
+    @Test
+    void 기타_의견에_권리침해_사유는_400이다() {
+        Opinion opinion = insertOpinion();
+        long member = insertMember();
+        long device = insertDevice();
+
+        assertError(
+                () -> reportOpinion(opinion, member, device, ReportReason.RIGHTS_VIOLATION),
+                CommonErrorCode.COMMON_VALIDATION_FAILED);
     }
 
     @Test
@@ -281,11 +338,6 @@ class ReportServiceTest {
         long device = insertDevice();
 
         assertError(() -> report(null, device, ReportReason.SPAM), CommonErrorCode.COMMON_VALIDATION_FAILED);
-    }
-
-    @Test
-    void 기기를_모르면_400으로_거절한다() {
-        assertError(() -> report(null, null, ReportReason.HATE_SPEECH), CommonErrorCode.COMMON_BAD_REQUEST);
     }
 
     @Test
@@ -311,6 +363,29 @@ class ReportServiceTest {
         verify(notifier, times(3)).send(startsWith("[신고 접수]"));
     }
 
+    /** 동시성 : 같은 기타 의견에 여러 기기가 동시에 신고해도 의견 행 잠금으로 세 건까지만 접수하고 숨김과 알림은 한 번이다. */
+    @Test
+    void 여러_기기가_같은_기타_의견을_동시에_신고해도_세_건까지만_접수하고_한_번만_숨긴다() throws Exception {
+        Opinion opinion = insertOpinion();
+        List<Long> devices = new ArrayList<>();
+        for (int i = 0; i < THREADS; i++) {
+            devices.add(insertDevice());
+        }
+        var next = new AtomicInteger();
+
+        List<Outcome> outcomes =
+                runConcurrently(() -> reportOpinion(opinion, devices.get(next.getAndIncrement()), ReportReason.SPAM));
+
+        assertThat(outcomes).filteredOn(Outcome::created).hasSize(3);
+        assertThat(outcomes)
+                .filteredOn(outcome -> outcome.error() == ReportErrorCode.REPORT_TARGET_NOT_FOUND)
+                .hasSize(THREADS - 3);
+        assertThat(countReports("OPINION", opinion.id())).isEqualTo(3);
+        assertThat(countPendingReviews("OPINION", opinion.id())).isEqualTo(1);
+        assertThat(opinionVisibility(opinion)).isEqualTo("HIDDEN");
+        verify(notifier, after(2000).times(1)).send(startsWith("[신고 숨김]"));
+    }
+
     @Test
     void 같은_기기가_동시에_신고해도_한_건만_저장한다() throws Exception {
         long device = insertDevice();
@@ -323,8 +398,40 @@ class ReportServiceTest {
         assertThat(countPendingReviews()).isEqualTo(1);
     }
 
-    private ReportResult report(Long memberId, Long deviceId, ReportReason reason) {
+    private ReportResult report(Long memberId, long deviceId, ReportReason reason) {
         return service.report(memberId, deviceId, ReportTargetType.POLL, slug, reason);
+    }
+
+    private ReportResult reportOpinion(Opinion opinion, long deviceId, ReportReason reason) {
+        return reportOpinion(opinion, null, deviceId, reason);
+    }
+
+    private ReportResult reportOpinion(Opinion opinion, Long memberId, long deviceId, ReportReason reason) {
+        return service.report(memberId, deviceId, ReportTargetType.OPINION, opinion.publicId(), reason);
+    }
+
+    private record Opinion(long id, String publicId) {}
+
+    /** 사연에 투표 하나와 그 투표의 기타 의견을 넣는다. 사연을 지우면 함께 지워진다. */
+    private Opinion insertOpinion() {
+        long device = insertDevice();
+        long voteId = insert(
+                "INSERT INTO vote (device_id, poll_id, decision_value, input_mode) VALUES (?, ?, 10, 'BUTTON')",
+                device,
+                pollId);
+        String publicId = UUID.randomUUID().toString().replace("-", "").substring(0, 22);
+        jdbc.update(
+                "INSERT INTO other_opinion (vote_id, public_id, device_id, body) VALUES (?, ?, ?, '의견')",
+                voteId,
+                publicId,
+                device);
+        opinionIds.add(voteId);
+        return new Opinion(voteId, publicId);
+    }
+
+    private String opinionVisibility(Opinion opinion) {
+        return jdbc.queryForObject(
+                "SELECT visibility FROM other_opinion WHERE vote_id = ?", String.class, opinion.id());
     }
 
     private record Outcome(boolean created, ErrorCode error) {}
@@ -386,15 +493,27 @@ class ReportServiceTest {
     }
 
     private long countReports() {
+        return countReports("POLL", pollId);
+    }
+
+    private long countReports(String targetType, long targetId) {
         return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM report WHERE target_type = 'POLL' AND target_id = ?", Long.class, pollId);
+                "SELECT COUNT(*) FROM report WHERE target_type = ? AND target_id = ?",
+                Long.class,
+                targetType,
+                targetId);
     }
 
     private long countPendingReviews() {
+        return countPendingReviews("POLL", pollId);
+    }
+
+    private long countPendingReviews(String targetType, long targetId) {
         return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM review WHERE target_type = 'POLL' AND target_id = ? AND decided_at IS NULL",
+                "SELECT COUNT(*) FROM review WHERE target_type = ? AND target_id = ? AND decided_at IS NULL",
                 Long.class,
-                pollId);
+                targetType,
+                targetId);
     }
 
     /** 다음 신고 시각이 결정 시각보다 확실히 뒤가 되도록 조금 기다린다. */

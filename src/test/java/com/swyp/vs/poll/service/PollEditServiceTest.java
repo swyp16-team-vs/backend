@@ -145,6 +145,20 @@ class PollEditServiceTest {
     }
 
     @Test
+    void 응답의_기타를_그대로_돌려보내도_기타는_쪽마다_한_번만_남는다() {
+        var echoed = List.of(
+                new ReasonOptionInput(Side.A, "든든해요", false),
+                new ReasonOptionInput(Side.A, ReasonOptions.OTHER_REASON, false),
+                new ReasonOptionInput(Side.B, "얼큰해요", true),
+                new ReasonOptionInput(Side.B, ReasonOptions.OTHER_REASON, false));
+
+        service.edit(AUTHOR, slug, request("저녁 메뉴", null, echoed));
+
+        assertThat(reasonBodies())
+                .containsExactly("든든해요", ReasonOptions.OTHER_REASON, "얼큰해요", ReasonOptions.OTHER_REASON);
+    }
+
+    @Test
     void 내용을_바꾸면_이유_선택지를_교체하고_AI_판결을_다시_만든다() {
         EditPollResponse response = service.edit(AUTHOR, slug, request("저녁 메뉴", null, REASONS));
 
