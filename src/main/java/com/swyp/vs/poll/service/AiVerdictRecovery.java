@@ -20,7 +20,9 @@ public class AiVerdictRecovery {
     private final AiVerdictService verdicts;
     private final AiVerdictGenerator generator;
 
-    @Scheduled(fixedDelayString = "${vs.ai.verdict-recovery-delay:PT30S}")
+    @Scheduled(
+            fixedDelayString = "${vs.ai.verdict-recovery-delay:PT30S}",
+            initialDelayString = "${vs.ai.verdict-recovery-delay:PT30S}")
     public void recoverStalled() {
         int failedManual = verdicts.failStalledManual(STALLED_AFTER);
         if (failedManual > 0) {

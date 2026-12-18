@@ -35,7 +35,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(properties = "vs.ai.verdict-recovery-delay=PT1H")
+@SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class AiVerdictRecoveryTest {
 
