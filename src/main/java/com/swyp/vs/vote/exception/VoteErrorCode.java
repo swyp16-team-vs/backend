@@ -16,7 +16,9 @@ public enum VoteErrorCode implements ErrorCode {
     VOTE_PASS_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "패스를 저장할 수 없어요."),
     VOTE_RESULT_NOT_AVAILABLE(HttpStatus.FORBIDDEN, "판결을 마치면 결과를 볼 수 있어요."),
     VOTE_OTHER_OPINIONS_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "기타 의견을 조회할 수 없어요."),
-    VOTE_RESULT_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "잠시 후 다시 시도해 주세요.");
+    VOTE_RESULT_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "잠시 후 다시 시도해 주세요."),
+    VOTE_OTHER_OPINIONS_INVALID_QUERY(HttpStatus.BAD_REQUEST, "유효하지 않은 기타 의견 커서예요."),
+    ;
 
     private final HttpStatus status;
     private final String message;
