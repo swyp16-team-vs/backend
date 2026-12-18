@@ -49,23 +49,20 @@ public class VoteResultController {
     /** 모두 보기 바텀시트에 공개 기타 의견을 최신순으로 최대 20개 반환한다. */
     @GetMapping("/api/v1/polls/{slug}/result/other-opinions")
     public ResponseEntity<ApiResponse<OtherOpinionListResponse>> getOpinions(
-        @PathVariable("slug") String slug,
-        @RequestParam(name = "cursor", required = false) String cursor,
-        @LoginUser(optional = true) AuthenticatedMember member,
-        @RequestAttribute(VisitorContext.ATTRIBUTE) VisitorContext visitor) {
+            @PathVariable("slug") String slug,
+            @RequestParam(name = "cursor", required = false) String cursor,
+            @LoginUser(optional = true) AuthenticatedMember member,
+            @RequestAttribute(VisitorContext.ATTRIBUTE) VisitorContext visitor) {
 
         Long memberId = member == null ? null : member.memberId();
 
         try {
-            var response = otherOpinionQueryService.getOpinions(
-                slug, memberId, visitor.deviceId(), cursor);
+            var response = otherOpinionQueryService.getOpinions(slug, memberId, visitor.deviceId(), cursor);
 
-            return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(response);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
         } catch (TransientDataAccessException
-                 | DataAccessResourceFailureException
-                 | CannotCreateTransactionException e) {
+                | DataAccessResourceFailureException
+                | CannotCreateTransactionException e) {
             throw new BusinessException(VOTE_OTHER_OPINIONS_UNAVAILABLE);
         }
     }

@@ -1,17 +1,15 @@
 package com.swyp.vs.vote.repository;
 
 import com.swyp.vs.vote.domain.OtherOpinion;
-
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import java.util.Optional;
 
 public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long> {
-    //opinion 내용
+    // opinion 내용
     interface OpinionPreview {
         String getOpinionId();
 
@@ -23,12 +21,12 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
 
         LocalDateTime getCreatedAt();
     }
-    //커서
-    interface OpinionCursorPosition{
+    // 커서
+    interface OpinionCursorPosition {
         LocalDateTime getCreatedAt();
+
         long getVoteId();
     }
-
 
     // decision_value는 양자택일에서 A=10, B=0이고 정도형에서 5가 중립이다.
     String OPINION_COLUMNS = """
@@ -77,47 +75,33 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
     long countPublicOpinions(@Param("pollId") long pollId);
 
     /**모두보기 - 처음이 아닌 요청에서 사용, cursor 없이 호출 */
-    @Query(
-        value=OPINION_COLUMNS+
-            PUBLIC_OPINIONS_FROM+LATEST_FIRST+
-            "LIMIT :fetchSize", nativeQuery = true)
-    List<OpinionPreview> findFirstPublicOpinions(
-        @Param("pollId") long pollId,
-        @Param("fetchSize") int fetchSize
-    );
+    @Query(value = OPINION_COLUMNS + PUBLIC_OPINIONS_FROM + LATEST_FIRST + "LIMIT :fetchSize", nativeQuery = true)
+    List<OpinionPreview> findFirstPublicOpinions(@Param("pollId") long pollId, @Param("fetchSize") int fetchSize);
 
     /**모두보기 - 처음이 아닌 요청에서 사용,
      * 프론트가 보낸 cursor 로 직전 페이지가 어디서 끝났는지 파악*/
-    @Query(
-        value= """
+    @Query(value = """
         SELECT o.created_at AS createdAt, o.vote_id AS voteId
         FROM other_opinion o
         JOIN vote v ON v.id = o.vote_id
         WHERE v.poll_id = :pollId AND o.public_id = :publicId
 
-    """, nativeQuery = true
-    )
+    """, nativeQuery = true)
     Optional<OpinionCursorPosition> findCursorPosition(
-        @Param("pollId") long pollId,
-        @Param("publicId") String publicId
-    );
+            @Param("pollId") long pollId, @Param("publicId") String publicId);
 
     /**모두보기 - 처음이 아닌 요청에서 사용,
      * 위의 메서드에서 찾은 위치를 기준으로 그 다음 의견을 조회한다.*/
-    @Query(
-        value = OPINION_COLUMNS + PUBLIC_OPINIONS_FROM + """
+    @Query(value = OPINION_COLUMNS + PUBLIC_OPINIONS_FROM + """
                 AND (
                     o.created_at < :cursorCreatedAt
                     OR (o.created_at = :cursorCreatedAt
                     AND o.vote_id < :cursorVoteId)
                 )
-                """ + LATEST_FIRST + "LIMIT :fetchSize",
-        nativeQuery = true)
+                """ + LATEST_FIRST + "LIMIT :fetchSize", nativeQuery = true)
     List<OpinionPreview> findPublicOpinionsAfter(
-        @Param("pollId") long pollId,
-        @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
-        @Param("cursorVoteId") long cursorVoteId,
-        @Param("fetchSize") int fetchSize);
-
-
+            @Param("pollId") long pollId,
+            @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
+            @Param("cursorVoteId") long cursorVoteId,
+            @Param("fetchSize") int fetchSize);
 }

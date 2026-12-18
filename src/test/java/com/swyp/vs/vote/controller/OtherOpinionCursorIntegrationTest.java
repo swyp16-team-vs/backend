@@ -26,11 +26,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest(properties = {
-    "spring.flyway.enabled=true",
-    "spring.jpa.hibernate.ddl-auto=none",
-    "auth.frontend-origin=https://app.example.com"
-})
+@SpringBootTest(
+        properties = {
+            "spring.flyway.enabled=true",
+            "spring.jpa.hibernate.ddl-auto=none",
+            "auth.frontend-origin=https://app.example.com"
+        })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Transactional
@@ -59,12 +60,12 @@ class OtherOpinionCursorIntegrationTest {
     @Test
     void 공개_의견이_없으면_빈_배열과_null_커서를_반환한다() throws Exception {
         page(null)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalCount").value(0))
-            .andExpect(jsonPath("$.data.otherOpinions", hasSize(0)))
-            .andExpect(jsonPath("$.meta.nextCursor").hasJsonPath())
-            .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()))
-            .andExpect(jsonPath("$.meta.hasNext").doesNotHaveJsonPath());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCount").value(0))
+                .andExpect(jsonPath("$.data.otherOpinions", hasSize(0)))
+                .andExpect(jsonPath("$.meta.nextCursor").hasJsonPath())
+                .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()))
+                .andExpect(jsonPath("$.meta.hasNext").doesNotHaveJsonPath());
     }
 
     @Test
@@ -72,11 +73,11 @@ class OtherOpinionCursorIntegrationTest {
         insertPublicOpinions(20);
 
         page(null)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalCount").value(20))
-            .andExpect(jsonPath("$.data.otherOpinions", hasSize(20)))
-            .andExpect(jsonPath("$.meta.nextCursor").hasJsonPath())
-            .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCount").value(20))
+                .andExpect(jsonPath("$.data.otherOpinions", hasSize(20)))
+                .andExpect(jsonPath("$.meta.nextCursor").hasJsonPath())
+                .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()));
     }
 
     @Test
@@ -88,30 +89,28 @@ class OtherOpinionCursorIntegrationTest {
         insertOpinion(slug, "HIDDEN");
 
         ResultActions first = page(null)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalCount").value(21))
-            .andExpect(jsonPath("$.data.otherOpinions", hasSize(20)))
-            .andExpect(jsonPath("$.meta.hasNext").doesNotHaveJsonPath());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCount").value(21))
+                .andExpect(jsonPath("$.data.otherOpinions", hasSize(20)))
+                .andExpect(jsonPath("$.meta.hasNext").doesNotHaveJsonPath());
 
         // 삽입 인덱스 20부터 1까지가 첫 페이지다. 인덱스 0은 두 번째 페이지다.
         for (int i = 0; i < 20; i++) {
-            first.andExpect(jsonPath("$.data.otherOpinions[" + i + "].publicId")
-                .value(insertedIds.get(20 - i)));
+            first.andExpect(jsonPath("$.data.otherOpinions[" + i + "].publicId").value(insertedIds.get(20 - i)));
         }
         first.andExpect(jsonPath("$.meta.nextCursor").value(insertedIds.get(1)));
 
-        String firstJson = first.andReturn().getResponse()
-            .getContentAsString(StandardCharsets.UTF_8);
+        String firstJson = first.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String nextCursor = JsonPath.read(firstJson, "$.meta.nextCursor");
 
         page(nextCursor)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalCount").value(21))
-            .andExpect(jsonPath("$.data.otherOpinions", hasSize(1)))
-            .andExpect(jsonPath("$.data.otherOpinions[0].publicId").value(insertedIds.get(0)))
-            .andExpect(jsonPath("$.meta.nextCursor").hasJsonPath())
-            .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()))
-            .andExpect(jsonPath("$.meta.hasNext").doesNotHaveJsonPath());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCount").value(21))
+                .andExpect(jsonPath("$.data.otherOpinions", hasSize(1)))
+                .andExpect(jsonPath("$.data.otherOpinions[0].publicId").value(insertedIds.get(0)))
+                .andExpect(jsonPath("$.meta.nextCursor").hasJsonPath())
+                .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()))
+                .andExpect(jsonPath("$.meta.hasNext").doesNotHaveJsonPath());
     }
 
     @ParameterizedTest
@@ -139,18 +138,20 @@ class OtherOpinionCursorIntegrationTest {
         List<String> insertedIds = insertPublicOpinions(21);
 
         String firstJson = page(null)
-            .andExpect(status().isOk())
-            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
         String cursor = JsonPath.read(firstJson, "$.meta.nextCursor");
 
         db.update("UPDATE other_opinion SET visibility = 'HIDDEN' WHERE public_id = ?", cursor);
 
         page(cursor)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalCount").value(20))
-            .andExpect(jsonPath("$.data.otherOpinions", hasSize(1)))
-            .andExpect(jsonPath("$.data.otherOpinions[0].publicId").value(insertedIds.get(0)))
-            .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCount").value(20))
+                .andExpect(jsonPath("$.data.otherOpinions", hasSize(1)))
+                .andExpect(jsonPath("$.data.otherOpinions[0].publicId").value(insertedIds.get(0)))
+                .andExpect(jsonPath("$.meta.nextCursor").value(nullValue()));
     }
 
     private ResultActions page(String cursor) throws Exception {
@@ -163,11 +164,11 @@ class OtherOpinionCursorIntegrationTest {
 
     private void assertInvalidCursor(String cursor) throws Exception {
         page(cursor)
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.code").value("VOTE_OTHER_OPINIONS_INVALID_QUERY"));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VOTE_OTHER_OPINIONS_INVALID_QUERY"));
     }
 
-    //이틀 전에 생성해 하루 전에 마감한 공개 사연 생성.
+    // 이틀 전에 생성해 하루 전에 마감한 공개 사연 생성.
     private void createClosedPoll(String pollSlug) {
         db.update("""
             INSERT INTO poll
