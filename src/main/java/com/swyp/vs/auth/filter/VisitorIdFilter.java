@@ -70,27 +70,26 @@ public class VisitorIdFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
 
-        //cookie에 visitor_id 가 있는지 확인
+        // cookie에 visitor_id 가 있는지 확인
         var cookie = WebUtils.getCookie(request, COOKIE);
-        String requestedVisitorId  = cookie == null ? null : cookie.getValue();
-        //visitor_id 에 해당하는 device 가 존재하는지 확인
-        var existingDeviceId = visitors.findExistingDeviceId(requestedVisitorId );
-        boolean hadValidCookie= existingDeviceId.isPresent();
+        String requestedVisitorId = cookie == null ? null : cookie.getValue();
+        // visitor_id 에 해당하는 device 가 존재하는지 확인
+        var existingDeviceId = visitors.findExistingDeviceId(requestedVisitorId);
+        boolean hadValidCookie = existingDeviceId.isPresent();
         String visitorId;
         long deviceId;
 
-        if(hadValidCookie){ //유효한 visitor_id 쿠키가 있다면
-            visitorId=requestedVisitorId ;
-            deviceId=existingDeviceId.orElseThrow();
-        }
-        else{
-            visitorId=OpaqueTokens.newToken();
-            deviceId=visitors.findOrCreate(visitorId);
+        if (hadValidCookie) { // 유효한 visitor_id 쿠키가 있다면
+            visitorId = requestedVisitorId;
+            deviceId = existingDeviceId.orElseThrow();
+        } else {
+            visitorId = OpaqueTokens.newToken();
+            deviceId = visitors.findOrCreate(visitorId);
         }
 
         request.setAttribute(VisitorContext.ATTRIBUTE, new VisitorContext(deviceId, hadValidCookie));
 
-         request.setAttribute(LOGIN_VISITOR_ID, visitorId);
+        request.setAttribute(LOGIN_VISITOR_ID, visitorId);
 
         response.addHeader(HttpHeaders.SET_COOKIE, AuthCookies.cookie(COOKIE, visitorId, "/", TTL));
         chain.doFilter(request, response);

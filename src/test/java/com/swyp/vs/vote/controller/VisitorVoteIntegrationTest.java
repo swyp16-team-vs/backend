@@ -132,30 +132,33 @@ class VisitorVoteIntegrationTest {
 
     @Test
     void 미등록_쿠키로_투표하면_거절되고_새로_발급된_쿠키로_재시도하면_성공한다() throws Exception {
-        //형식은 맞지만 db에 등록되지 않은 visitor_id 쿠키를 가져온 경우
-        //400 으로 거절되고 새롭게 쿠키가 발급된다.
-        //새롭게 발급된 쿠키로 재시도하면 성공한다.
+        // 형식은 맞지만 db에 등록되지 않은 visitor_id 쿠키를 가져온 경우
+        // 400 으로 거절되고 새롭게 쿠키가 발급된다.
+        // 새롭게 발급된 쿠키로 재시도하면 성공한다.
         String unknownVisitorId = java.util.UUID.randomUUID().toString();
         String countDeviceSql = """
             SELECT COUNT(*) FROM device
             WHERE visitor_cookie_digest = UNHEX(SHA2(?, 256))
             """;
-        assertThat(db.queryForObject(countDeviceSql, Integer.class, unknownVisitorId)).isZero();
+        assertThat(db.queryForObject(countDeviceSql, Integer.class, unknownVisitorId))
+                .isZero();
 
         // 첫 요청은 400이고, 응답에는 서버가 새로 발급한 쿠키가 담긴다.
         visitor = mvc.perform(submit().cookie(new Cookie("visitor_id", unknownVisitorId)))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.code").value("VOTE_VOTER_KEY_REQUIRED"))
-            .andReturn()
-            .getResponse()
-            .getCookie("visitor_id");
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VOTE_VOTER_KEY_REQUIRED"))
+                .andReturn()
+                .getResponse()
+                .getCookie("visitor_id");
 
         assertThat(visitor).isNotNull();
         assertThat(visitor.getValue()).isNotBlank().isNotEqualTo(unknownVisitorId);
 
         // 요청으로 받은 값은 등록하지 않고, 서버가 발급한 값만 등록한다.
-        assertThat(db.queryForObject(countDeviceSql, Integer.class, unknownVisitorId)).isZero();
-        assertThat(db.queryForObject(countDeviceSql, Integer.class, visitor.getValue())).isOne();
+        assertThat(db.queryForObject(countDeviceSql, Integer.class, unknownVisitorId))
+                .isZero();
+        assertThat(db.queryForObject(countDeviceSql, Integer.class, visitor.getValue()))
+                .isOne();
 
         assertThat(db.queryForObject("""
             SELECT COUNT(*) FROM vote v
@@ -164,8 +167,7 @@ class VisitorVoteIntegrationTest {
             """, Integer.class, slug)).isZero();
 
         // 같은 사연에 새 쿠키를 돌려보내면 한 표가 저장된다.
-        mvc.perform(submit().cookie(visitor))
-            .andExpect(status().isCreated());
+        mvc.perform(submit().cookie(visitor)).andExpect(status().isCreated());
         같은_기기의_투표가_한_건인지_확인한다();
     }
 }

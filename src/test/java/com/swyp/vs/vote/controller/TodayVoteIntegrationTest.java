@@ -5,18 +5,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.common.id.RandomIds;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import org.springframework.test.context.bean.override.convention.TestBean;
 
 @SpringBootTest(properties = {"spring.flyway.enabled=true", "spring.jpa.hibernate.ddl-auto=none"})
 @AutoConfigureMockMvc
@@ -36,6 +36,7 @@ class TodayVoteIntegrationTest {
         // 한국 시간 2031-01-01 00:01
         return Clock.fixed(Instant.parse("2030-12-31T15:01:00Z"), ZoneOffset.UTC);
     }
+
     @Test
     void 한국_자정부터_요청_시각까지_회원과_비회원_판결만_센다() throws Exception {
         String slug = RandomIds.generate();
@@ -56,9 +57,9 @@ class TodayVoteIntegrationTest {
         addVote(poll, "2030-12-31 15:01:00.000000", false);
 
         mvc.perform(get("/api/v1/votes/today"))
-            .andExpect(status().isOk())
-            .andExpect(cookie().doesNotExist("visitor_id"))
-            .andExpect(jsonPath("$.data.voteCount").value(2));
+                .andExpect(status().isOk())
+                .andExpect(cookie().doesNotExist("visitor_id"))
+                .andExpect(jsonPath("$.data.voteCount").value(2));
     }
 
     private void addVote(long poll, String utcTime, boolean loggedIn) {
@@ -78,5 +79,4 @@ class TodayVoteIntegrationTest {
                 VALUES(?,?,?,10,'BUTTON',?)
                 """, member, device, poll, utcTime);
     }
-
 }
