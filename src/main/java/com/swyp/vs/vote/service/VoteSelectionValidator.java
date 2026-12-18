@@ -56,6 +56,12 @@ public class VoteSelectionValidator {
             throw new BusinessException(VOTE_INVALID_REQUEST);
         }
 
+        // 기타 선택과 기타 의견 일치 검증: 기타를 골랐으면 의견이 있어야 하고, 안 골랐으면 없어야 한다. 길이(10자 이상)는 요청 검증이 맡는다.
+        boolean otherSelected = selectedReasons.stream().anyMatch(ReasonOptionSummary::isOther);
+        if (otherSelected != (request.otherOpinion() != null)) {
+            throw new BusinessException(VOTE_INVALID_REQUEST);
+        }
+
         return new Selection(decisionValue, selectedReasons);
     }
 }

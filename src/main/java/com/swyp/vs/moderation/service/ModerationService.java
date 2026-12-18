@@ -92,6 +92,11 @@ public class ModerationService implements ModerationQuery {
     }
 
     @Override
+    public boolean containsProfanity(String text) {
+        return profanity.detect(text);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void queueForReview(long pollId, String slug, ReviewReason reason) {
         // 신고로 만든 결정 전 검토가 있으면 그 검토를 함께 쓴다. 알림은 사유가 다르므로 그대로 보낸다.

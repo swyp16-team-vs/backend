@@ -28,6 +28,9 @@ public interface ModerationQuery {
     /** 개인정보 형식이 있는지 로컬에서만 확인한다. AI를 부르지 않는다. */
     boolean hasPrivacyPattern(StoryText story, List<String> reasonBodies);
 
+    /** 기타 의견처럼 짧은 입력에 욕설이나 혐오 표현이 있는지 로컬에서만 확인한다. AI를 부르지 않는다. */
+    boolean containsProfanity(String text);
+
     /** 운영자 검토 대상으로 기록한다. 커밋 뒤 알림을 보낸다. 호출하는 쪽의 트랜잭션에 참여한다. */
     void queueForReview(long pollId, String slug, ReviewReason reason);
 
