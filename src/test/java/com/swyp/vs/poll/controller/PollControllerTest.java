@@ -1,13 +1,17 @@
 package com.swyp.vs.poll.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.swyp.vs.auth.controller.LoginUserArgumentResolver;
 import com.swyp.vs.auth.service.VisitorDevices;
+import com.swyp.vs.common.auth.AuthenticatedMember;
+import com.swyp.vs.common.auth.LoginUser;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.poll.Viewer;
 import com.swyp.vs.poll.domain.Category;
@@ -58,6 +62,8 @@ class PollControllerTest {
     @BeforeEach
     void 방문_기기_준비() {
         given(visitors.findOrCreate(any())).willReturn(17L);
+        given(loginUserArgumentResolver.supportsParameter(argThat(p -> p.hasParameterAnnotation(LoginUser.class))))
+                .willReturn(true);
     }
 
     @Test
@@ -91,6 +97,24 @@ class PollControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON_VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors[0].field").value(name));
+    }
+
+    @Test
+    void 로그인하면_목록_상세_다음_사연에_회원을_조회자로_넘긴다() throws Exception {
+        given(loginUserArgumentResolver.resolveArgument(any(), any(), any(), any()))
+                .willReturn(new AuthenticatedMember(5L, 9L));
+        given(service.getPolls(any(), any(Boolean.class), any(), any(Integer.class), any()))
+                .willReturn(new PollPage(List.of(), new PollListMeta(null, false, 0, Map.of())));
+        given(service.findNext(any(), any())).willReturn(Optional.empty());
+        var member = new Viewer(5L, 17L);
+
+        mockMvc.perform(get("/api/v1/polls")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/polls/slug")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/polls/slug/next")).andExpect(status().isOk());
+
+        verify(service).getPolls(Set.of(), false, null, 10, member);
+        verify(service).getPoll("slug", member);
+        verify(service).findNext("slug", member);
     }
 
     @Test
