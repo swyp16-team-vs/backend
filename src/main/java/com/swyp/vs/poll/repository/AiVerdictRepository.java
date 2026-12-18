@@ -89,4 +89,15 @@ public interface AiVerdictRepository extends JpaRepository<AiVerdict, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from AiVerdict v where v.pollId = :pollId")
     Optional<AiVerdict> findByIdForUpdate(long pollId);
+
+    /**현재 사연 버전에 대해 생성이 완료된 AI 판결을 조회한다.**/
+    @Query("""
+        select v
+        from AiVerdict v
+        join v.poll p
+        where v.pollId = :pollId
+          and v.status = com.swyp.vs.poll.domain.AiVerdictStatus.READY
+          and v.pollRevision = p.revision
+        """)
+    Optional<AiVerdict> findReadyForCurrentRevision(long pollId);
 }
