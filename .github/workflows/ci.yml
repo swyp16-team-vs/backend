@@ -5,7 +5,7 @@ on:
     branches: [dev, main]
   # dev는 직접 push하므로 사전 차단 없이 push 후 검증
   push:
-    branches: [main]
+    branches: [dev]
 
 permissions:
   contents: read
@@ -34,10 +34,10 @@ jobs:
 
          # CI 검증 성공 후 CD 수행 추가
   deploy-dev:
-    name: PROD Deployment
+    name: DEV Deployment
     needs: build
 
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
 
     permissions:
       contents: read
