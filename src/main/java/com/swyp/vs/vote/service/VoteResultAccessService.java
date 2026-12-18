@@ -65,12 +65,12 @@ public class VoteResultAccessService {
      */
     private Optional<Vote> findMyVote(long pollId, Long memberId, long deviceId) {
         if (memberId == null) {
-            return voteRepository.findByPollIdAndDeviceId(pollId, deviceId);
+            return voteRepository.findByPollIdAndDeviceIdAndMemberIdIsNull(pollId, deviceId);
         }
 
         // 계정 투표를 찾은 경우에는 기기 투표 조회 쿼리를 실행하지 않는다.
         return voteRepository
                 .findByPollIdAndMemberId(pollId, memberId)
-                .or(() -> voteRepository.findByPollIdAndDeviceId(pollId, deviceId));
+                .or(() -> voteRepository.findByPollIdAndDeviceIdAndMemberIdIsNull(pollId, deviceId));
     }
 }
