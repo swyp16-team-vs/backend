@@ -1,11 +1,6 @@
 package com.swyp.vs.vote.service;
 
-import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_ALREADY_EXISTS;
-import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_OWN_POLL;
-import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_POLL_CLOSED;
-
 import com.swyp.vs.common.auth.AuthenticatedMember;
-import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.poll.PollQuery;
 import com.swyp.vs.poll.PollQuery.ReasonOptionSummary;
 import com.swyp.vs.poll.PollQuery.VotePoll;
@@ -20,10 +15,8 @@ import com.swyp.vs.vote.dto.response.VoteResultResponse;
 import com.swyp.vs.vote.repository.OtherOpinionRepository;
 import com.swyp.vs.vote.repository.VoteReasonOptionRepository;
 import com.swyp.vs.vote.repository.VoteRepository;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -40,19 +33,17 @@ public class VoteSubmissionService {
     private final VoteReasonOptionRepository voteReasonOptionRepository;
     private final OtherOpinionRepository otherOpinionRepository;
     private final VoteResultReader voteResultReader;
-    private final Clock clock;
+    private final VoteEligibility eligibility;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public VoteResultResponse submit(
             String slug, AuthenticatedMember member, long deviceId, SubmitVoteRequest request) {
         Long memberId = member == null ? null : member.memberId();
 
-        VotePoll votePoll = pollQuery.getPublicPollForVoteSubmission(slug);
+        var target = eligibility.lockEligible(slug, memberId, deviceId);
+        VotePoll votePoll = target.poll();
         PollSummary poll = votePoll.summary();
-
-        // 잠금을 기다리는 사이 마감될 수 있으므로, 잠금을 얻은 뒤 시각을 읽는다.
-        Instant now = clock.instant();
-        validateEligibility(poll, memberId, deviceId, now);
+        Instant now = target.checkedAt();
 
         List<ReasonOptionSummary> pollReasons = pollQuery.findReasonOptions(poll.id());
         var selection = selectionValidator.validate(poll.judgeType(), request, pollReasons);
@@ -94,25 +85,5 @@ public class VoteSubmissionService {
         MyVoteResponse myVote = MyVoteResponse.from(selection.decisionValue(), selection.selectedReasons());
 
         return voteResultReader.read(votePoll, pollReasons, myVote, now);
-    }
-
-    private void validateEligibility(PollSummary poll, Long memberId, long deviceId, Instant now) {
-        if (!now.isBefore(poll.expiresAt())) {
-            throw new BusinessException(VOTE_POLL_CLOSED);
-        }
-
-        boolean authorAccount = memberId != null && memberId.equals(poll.authorId());
-        boolean authorDevice = Objects.equals(poll.authorDeviceId(), deviceId);
-        if (authorAccount || authorDevice) {
-            throw new BusinessException(VOTE_OWN_POLL);
-        }
-
-        if (voteRepository.existsByPollIdAndDeviceId(poll.id(), deviceId)) {
-            throw new BusinessException(VOTE_ALREADY_EXISTS);
-        }
-
-        if (memberId != null && voteRepository.existsByPollIdAndMemberId(poll.id(), memberId)) {
-            throw new BusinessException(VOTE_ALREADY_EXISTS);
-        }
     }
 }
