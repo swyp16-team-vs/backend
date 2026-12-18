@@ -33,9 +33,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 조회는 공개 API이고 인증 연동 전까지 모든 조회자를 익명으로 본다. 등록은 로그인이 필요하다. */
-/** 모두 공개 API다. 공개 조회에는 기기 정보를 전달하고,
- * 공유 미리보기는 방문자와 무관하게 응답한다. */
+/**
+ * 사연 등록에는 로그인이 필요하며, 조회는 비로그인 사용자에게도 공개한다.
+ * 목록·상세·다음 사연 조회에는 방문자 기기 ID를 사용한다.
+ * 공유 미리보기는 방문자 정보 없이 제공한다.
+ */
 @RestController
 @RequestMapping("/api/v1/polls")
 @RequiredArgsConstructor

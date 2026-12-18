@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.swyp.vs.TestcontainersConfiguration;
+import com.swyp.vs.auth.service.VisitorDevices;
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,12 +31,16 @@ class KakaoLoginVisitorIntegrationTest {
     @Autowired
     private JdbcTemplate db;
 
+    @Autowired
+    private VisitorDevices visitors;
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void 로그인_시도에_응답_쿠키의_방문자_해시를_저장한다(boolean hasCookie) throws Exception {
         var request = get("/api/v1/auth/kakao/start");
         String existing = UUID.randomUUID().toString();
         if (hasCookie) {
+            visitors.findOrCreate(existing);
             request.cookie(new Cookie("visitor_id", existing));
         }
 

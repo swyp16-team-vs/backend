@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class VisitorVoteIntegrationTest {
+    /** visitor_id 쿠키 발급, 재시도, 투표 제출 후 결과 재조회 등*/
     @Autowired
     MockMvc mvc;
 
@@ -130,39 +131,43 @@ class VisitorVoteIntegrationTest {
     }
 
     @Test
-    void 동시_패스는_한_행이며_이후_투표하면_패스할_수_없다() throws Exception {
-        visitor = mvc.perform(get("/api/v1/polls/{slug}", slug))
-                .andExpect(status().isOk())
+    void 미등록_쿠키로_투표하면_거절되고_새로_발급된_쿠키로_재시도하면_성공한다() throws Exception {
+        // 형식은 맞지만 db에 등록되지 않은 visitor_id 쿠키를 가져온 경우
+        // 400 으로 거절되고 새롭게 쿠키가 발급된다.
+        // 새롭게 발급된 쿠키로 재시도하면 성공한다.
+        String unknownVisitorId = java.util.UUID.randomUUID().toString();
+        String countDeviceSql = """
+            SELECT COUNT(*) FROM device
+            WHERE visitor_cookie_digest = UNHEX(SHA2(?, 256))
+            """;
+        assertThat(db.queryForObject(countDeviceSql, Integer.class, unknownVisitorId))
+                .isZero();
+
+        // 첫 요청은 400이고, 응답에는 서버가 새로 발급한 쿠키가 담긴다.
+        visitor = mvc.perform(submit().cookie(new Cookie("visitor_id", unknownVisitorId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VOTE_VOTER_KEY_REQUIRED"))
                 .andReturn()
                 .getResponse()
                 .getCookie("visitor_id");
-        var start = new java.util.concurrent.CyclicBarrier(2);
-        java.util.concurrent.Callable<Integer> pass = () -> {
-            start.await(5, java.util.concurrent.TimeUnit.SECONDS);
-            return mvc.perform(post("/api/v1/polls/{slug}/passes", slug)
-                            .cookie(visitor)
-                            .header("Origin", "https://app.example.com"))
-                    .andReturn()
-                    .getResponse()
-                    .getStatus();
-        };
-        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
-            var first = pool.submit(pass);
-            var second = pool.submit(pass);
-            assertThat(first.get()).isEqualTo(204);
-            assertThat(second.get()).isEqualTo(204);
-        }
-        assertThat(db.queryForObject(
-                        "SELECT COUNT(*) FROM poll_pass pp JOIN poll p ON p.id=pp.poll_id WHERE p.slug=?",
-                        Integer.class,
-                        slug))
+
+        assertThat(visitor).isNotNull();
+        assertThat(visitor.getValue()).isNotBlank().isNotEqualTo(unknownVisitorId);
+
+        // 요청으로 받은 값은 등록하지 않고, 서버가 발급한 값만 등록한다.
+        assertThat(db.queryForObject(countDeviceSql, Integer.class, unknownVisitorId))
+                .isZero();
+        assertThat(db.queryForObject(countDeviceSql, Integer.class, visitor.getValue()))
                 .isOne();
-        mvc.perform(get("/api/v1/polls/{slug}/result", slug).cookie(visitor)).andExpect(status().isForbidden());
+
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vote v
+            JOIN poll p ON p.id = v.poll_id
+            WHERE p.slug = ?
+            """, Integer.class, slug)).isZero();
+
+        // 같은 사연에 새 쿠키를 돌려보내면 한 표가 저장된다.
         mvc.perform(submit().cookie(visitor)).andExpect(status().isCreated());
-        mvc.perform(post("/api/v1/polls/{slug}/passes", slug)
-                        .cookie(visitor)
-                        .header("Origin", "https://app.example.com"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("VOTE_ALREADY_EXISTS"));
+        같은_기기의_투표가_한_건인지_확인한다();
     }
 }
