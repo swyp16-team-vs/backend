@@ -1,8 +1,8 @@
 package com.swyp.vs.poll.domain;
 
 import com.swyp.vs.common.exception.BusinessException;
-import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.common.id.RandomIds;
+import com.swyp.vs.poll.exception.PollErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
