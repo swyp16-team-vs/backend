@@ -10,7 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 /** AI 판결 프롬프트. 지시문이나 스키마를 바꾸면 VERSION을 올린다. */
 final class VerdictPrompts {
 
-    static final String VERSION = "verdict-v1";
+    static final String VERSION = "verdict-v2";
 
     private static final String COMMON_INSTRUCTIONS = """
             당신은 A/B 사연을 공정하게 판결합니다.
@@ -21,6 +21,7 @@ final class VerdictPrompts {
 
     private VerdictPrompts() {}
 
+    /** 입력은 재생성 조건(제목, 판결 방식, A/B, 설명)과 같다. 이유 선택지는 넣지 않는다. */
     static AiPrompt of(VerdictJob job, ObjectMapper objectMapper) {
         Map<String, Object> input = new LinkedHashMap<>();
         input.put("title", job.title());
@@ -28,7 +29,6 @@ final class VerdictPrompts {
         input.put("optionA", job.optionA());
         input.put("optionB", job.optionB());
         input.put("description", job.body());
-        input.put("reasons", job.reasons());
 
         boolean binary = job.judgeType() == JudgeType.BINARY;
         String task = binary
