@@ -1,6 +1,5 @@
 package com.swyp.vs.poll.controller;
 
-import com.swyp.vs.common.auth.VisitorDevice;
 import com.swyp.vs.common.auth.AuthenticatedMember;
 import com.swyp.vs.common.auth.LoginUser;
 import com.swyp.vs.common.auth.VisitorDevice;

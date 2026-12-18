@@ -78,13 +78,14 @@ class VisitorIdFilterTest {
     void 쿠키_없는_사연_등록도_작성_기기를_한_번만_확보한다() throws Exception {
         var request = new MockHttpServletRequest("POST", "/api/v1/polls");
         var response = new MockHttpServletResponse();
+        var resolver = new VisitorDeviceArgumentResolver();
         when(visitors.findOrCreate(anyString())).thenReturn(7L);
 
         filter.doFilter(request, response, (req, res) -> {
-            var webRequest = new ServletWebRequest(request);
-            var resolver = new VisitorDeviceArgumentResolver();
-            assertThat(resolver.resolveArgument(null, null, webRequest, null)).isEqualTo(7L);
             assertThat(req.getAttribute(VisitorContext.ATTRIBUTE)).isEqualTo(new VisitorContext(7L, false));
+
+            var webRequest = new ServletWebRequest(request);
+            assertThat(resolver.resolveArgument(null, null, webRequest, null)).isEqualTo(7L);
         });
 
         var cookie = response.getCookie("visitor_id");
