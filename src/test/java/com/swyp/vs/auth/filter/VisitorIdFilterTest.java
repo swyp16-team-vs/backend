@@ -34,7 +34,6 @@ class VisitorIdFilterTest {
         "POST,/polls/story/passes",
         "POST,/polls/story/share-tokens"
     })
-
     void 적용_경로에서_같은_기기를_전달하고_쿠키를_10일_갱신한다(String method, String path) throws Exception {
         var request = new MockHttpServletRequest(method, "/app/api/v1" + path);
         request.setContextPath("/app");

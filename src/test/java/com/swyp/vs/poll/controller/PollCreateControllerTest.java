@@ -117,7 +117,9 @@ class PollCreateControllerTest {
 
     @Test
     void 멱등_키_헤더가_없으면_400() throws Exception {
-        mockMvc.perform(newVisitorRequest().contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(newVisitorRequest()
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON_VALIDATION_FAILED"));
     }
