@@ -9,7 +9,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: backend-prod-cd
+  group: backend-dev-cd
   cancel-in-progress: false
 
 defaults:
@@ -18,15 +18,15 @@ defaults:
 
 env:
   AWS_REGION: ${{ vars.AWS_REGION }}
-  AWS_ROLE_ARN: ${{ vars.PROD_AWS_ROLE_ARN }}
-  ECR_REPOSITORY: ${{ vars.PROD_ECR_REPOSITORY }}
-  EC2_INSTANCE_ID: ${{ vars.PROD_EC2_INSTANCE_ID }}
-  K8S_NAMESPACE: ${{ vars.PROD_K8S_NAMESPACE }}
+  AWS_ROLE_ARN: ${{ vars.DEV_AWS_ROLE_ARN }}
+  ECR_REPOSITORY: ${{ vars.DEV_ECR_REPOSITORY }}
+  EC2_INSTANCE_ID: ${{ vars.DEV_EC2_INSTANCE_ID }}
+  K8S_NAMESPACE: ${{ vars.DEV_K8S_NAMESPACE }}
 
 jobs:
-  deploy-prod:
-    name: PROD Backend Build and Deploy
-    if: github.ref == 'refs/heads/main'
+  deploy-dev:
+    name: DEV Backend Build and Deploy
+    if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -66,7 +66,7 @@ jobs:
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
-          TAG="prod-$(TZ=Asia/Seoul date +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          TAG="dev-$(TZ=Asia/Seoul date +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
 
           IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${TAG}"
 
@@ -105,13 +105,13 @@ jobs:
           IMAGE_URI: ${{ steps.image.outputs.uri }}
         run: |
           # 배포 대상 검증
-          [[ "$IMAGE_URI" =~ ^[0-9]{12}\.dkr\.ecr\.ap-northeast-2\.amazonaws\.com/swypvs-prod-backend:prod-[a-zA-Z0-9-]+$ ]]
-          [[ "$K8S_NAMESPACE" == "swypvs-prod" ]]
+          [[ "$IMAGE_URI" =~ ^[0-9]{12}\.dkr\.ecr\.ap-northeast-2\.amazonaws\.com/swypvs-dev-backend:dev-[a-zA-Z0-9-]+$ ]]
+          [[ "$K8S_NAMESPACE" == "swypvs-dev" ]]
 
           SCRIPT=$(cat <<'REMOTE'
           set -Eeuo pipefail
 
-          exec 9>/var/lock/swypvs-prod-backend-deploy.lock; flock -n 9 || exit 1
+          exec 9>/var/lock/swypvs-dev-backend-deploy.lock; flock -n 9 || exit 1
 
           IMAGE_URI="$1"
           NAMESPACE="$2"
@@ -170,34 +170,24 @@ jobs:
 
             echo "기존 Backend Deployment 확인"
 
-            # 배포 전 기존 Deployment 정상 상태 확인
+            # 기존 Deployment가 정상인 경우에만 Rollback 대상 저장
             if k3s kubectl rollout status deployment/backend \
-            -n "$NAMESPACE" --timeout=60s \
-            && health_check; then
+                -n "$NAMESPACE" --timeout=60s \
+              && health_check; then
 
-            # Rollback을 위한 기존 Revision 저장
-            PREVIOUS_REVISION=$(k3s kubectl get deployment backend \
-            -n "$NAMESPACE" \
-            -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
+              PREVIOUS_REVISION=$(k3s kubectl get deployment backend \
+                -n "$NAMESPACE" \
+                -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
 
-            test -n "$PREVIOUS_REVISION"
+              test -n "$PREVIOUS_REVISION"
 
-            echo "기존 Deployment Revision: $PREVIOUS_REVISION"
+              echo "기존 Deployment Revision: $PREVIOUS_REVISION"
 
             else
 
-            echo "기존 Deployment 비정상: Rollback 대상 없이 배포 진행"
+              echo "기존 Deployment 비정상: Rollback 대상 없이 배포 진행"
 
             fi
-
-            # Rollback을 위한 기존 Revision 저장
-            PREVIOUS_REVISION=$(k3s kubectl get deployment backend \
-              -n "$NAMESPACE" \
-              -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
-
-            test -n "$PREVIOUS_REVISION"
-
-            echo "기존 Deployment Revision: $PREVIOUS_REVISION"
 
           else
 
@@ -226,7 +216,7 @@ jobs:
               -n "$NAMESPACE" \
               --sort-by='.lastTimestamp' | tail -n 30 || true
 
-            # 기존 Revision이 존재하는 경우에만 Rollback
+            # 기존 정상 Revision이 존재하는 경우에만 Rollback
             if [[ -n "$PREVIOUS_REVISION" ]]; then
 
               echo "이전 버전으로 롤백을 시작합니다."
@@ -248,7 +238,7 @@ jobs:
 
             else
 
-              echo "최초 배포 실패: 이전 Revision이 존재하지 않습니다."
+              echo "Rollback 대상이 존재하지 않습니다."
               echo "장애 분석을 위해 생성된 리소스를 유지합니다."
 
             fi
@@ -273,7 +263,7 @@ jobs:
 
           PARAMETERS=$(jq -n \
             --arg command "$COMMAND" \
-            '{commands:[$command],executionTimeout:["1800"]}')
+            '{commands:[$command],executionTimeout:["1200"]}')
 
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$EC2_INSTANCE_ID" \
@@ -350,7 +340,7 @@ jobs:
           DEPLOY_RESULT: ${{ job.status }}
         run: |
           {
-            echo "### PROD Backend Deployment"
+            echo "### DEV Backend Deployment"
             echo "- Image: $IMAGE_URI"
             echo "- Namespace: $K8S_NAMESPACE"
             echo "- Result: $DEPLOY_RESULT"
