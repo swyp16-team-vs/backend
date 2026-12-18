@@ -20,9 +20,8 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
         LocalDateTime getCreatedAt();
     }
 
-    // 기타 의견 최신 3개 조회
-    // o.member_id 로 LEFT JOIN -> 닉네임 보여주기. 닉네임을 바꾸면 바꾼 걸로 갱신해서 보여줄 수 있다.
-    @Query(value = """
+    // decision_value는 양자택일에서 A=10, B=0이고 정도형에서 5가 중립이다.
+    String OPINION_COLUMNS = """
             SELECT o.public_id AS opinionId,
                    CASE
                        WHEN v.decision_value > 5 THEN 'A'
@@ -32,17 +31,32 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
                    COALESCE(m.nickname, '비회원') AS nickname,
                    o.body AS body,
                    o.created_at AS createdAt
+            """;
+
+    String PUBLIC_OPINIONS_FROM = """
             FROM other_opinion o
             JOIN vote v ON v.id = o.vote_id
             LEFT JOIN `member` m ON m.id = o.member_id
             WHERE v.poll_id = :pollId
               AND o.visibility = 'PUBLIC'
+            """;
+
+    // 미리보기와 목록 모두 같은 시각의 의견은 vote_id가 큰 순서로 처리한다.
+    String LATEST_FIRST = """
             ORDER BY o.created_at DESC, o.vote_id DESC
-            LIMIT 3
-            """, nativeQuery = true)
+            """;
+
+    /**
+     * 투표 제출과 판결 결과 조회에 들어가는 최신 공개 의견 최대 3개다.
+     * 기존 VoteResultReader가 이 메서드를 그대로 사용한다.
+     */
+    @Query(value = OPINION_COLUMNS + PUBLIC_OPINIONS_FROM + LATEST_FIRST + "LIMIT 3", nativeQuery = true)
     List<OpinionPreview> findLatestPublicOpinions(@Param("pollId") long pollId);
 
-    // 기타의견 갯수
+    /**
+     * 커서 위치와 무관하게 해당 사연의 공개 의견 전체를 센다.
+     * 닉네임을 읽을 필요가 없으므로 개수 쿼리에는 member 조인이 필요 없다.
+     */
     @Query(value = """
             SELECT COUNT(*)
             FROM other_opinion o
@@ -51,4 +65,8 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
               AND o.visibility = 'PUBLIC'
             """, nativeQuery = true)
     long countPublicOpinions(@Param("pollId") long pollId);
+
+    /** 모두 보기에서는 미리보기와 같은 정렬로 공개 의견 전체를 조회한다. */
+    @Query(value = OPINION_COLUMNS + PUBLIC_OPINIONS_FROM + LATEST_FIRST, nativeQuery = true)
+    List<OpinionPreview> findAllPublicOpinions(@Param("pollId") long pollId);
 }
