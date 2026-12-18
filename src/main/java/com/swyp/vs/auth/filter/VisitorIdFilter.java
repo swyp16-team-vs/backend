@@ -33,7 +33,7 @@ public class VisitorIdFilter extends OncePerRequestFilter {
 
     // 공개 API와 작성 기기가 필요한 사연 등록에 적용한다.
     // 등록 권한은 @LoginUser가 별도로 검증한다.
-    // Next 서버의 캐시 가능한 preview, 카카오 웹훅, 콜백·가입, refresh/logout, 헬스 체크는 제외한다.
+    // Next 서버의 캐시 가능한 preview, 카카오 웹훅, 콜백·가입, refresh/logout, 오늘 투표 수 조회, 헬스 체크는 제외한다.
     private static final Map<String, List<PathPattern>> ROUTES = Map.of(
             "GET",
                     paths(
@@ -42,7 +42,6 @@ public class VisitorIdFilter extends OncePerRequestFilter {
                             "/api/v1/polls/{slug}/next",
                             "/api/v1/polls/{slug}/result",
                             "/api/v1/polls/{slug}/result/other-opinions",
-                            "/api/v1/votes/today",
                             LOGIN_START),
             "POST",
                     paths(
