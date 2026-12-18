@@ -14,6 +14,9 @@ import com.swyp.vs.vote.domain.Vote;
 import com.swyp.vs.vote.repository.VoteRepository;
 import com.swyp.vs.vote.service.VoteResultAccessService;
 import jakarta.servlet.http.Cookie;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,10 +30,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 
 @SpringBootTest(
         properties = {
@@ -246,8 +245,10 @@ class VisitorVoteIntegrationTest {
         var closedAccessService = new VoteResultAccessService(pollQuery, voteRepository, closedClock);
 
         // 마감됐으므로 둘 다 결과를 열 수 있고, A의 투표는 어느 쪽에도 반환되지 않는다.
-        assertThat(closedAccessService.getAccess(slug, null, sharedDevice).myVote()).isEmpty();
-        assertThat(closedAccessService.getAccess(slug, memberB, sharedDevice).myVote()).isEmpty();
+        assertThat(closedAccessService.getAccess(slug, null, sharedDevice).myVote())
+                .isEmpty();
+        assertThat(closedAccessService.getAccess(slug, memberB, sharedDevice).myVote())
+                .isEmpty();
     }
 
     private void assertResultUnavailable(Long memberId, long deviceId) {
