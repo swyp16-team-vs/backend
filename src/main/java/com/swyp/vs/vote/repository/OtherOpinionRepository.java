@@ -1,14 +1,21 @@
 package com.swyp.vs.vote.repository;
 
 import com.swyp.vs.vote.domain.OtherOpinion;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from OtherOpinion o where o.publicId = :publicId")
+    Optional<OtherOpinion> findByPublicIdForUpdate(@Param("publicId") String publicId);
+
     // opinion 내용
     interface OpinionPreview {
         String getOpinionId();
