@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.ai.AiCallException;
+import com.swyp.vs.ai.AiPrompt;
 import com.swyp.vs.ai.AiTextClient;
 import com.swyp.vs.poll.domain.AiVerdict;
 import com.swyp.vs.poll.domain.AiVerdictRequested;
@@ -21,6 +22,7 @@ import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
@@ -28,6 +30,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -53,6 +57,9 @@ class AiVerdictGeneratorTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
     @MockitoBean
     private AiTextClient client;
 
@@ -77,7 +84,21 @@ class AiVerdictGeneratorTest {
                 .containsEntry("decision_value", 10)
                 .containsEntry("body", "첫 줄\n둘째 줄")
                 .containsEntry("model", "test-model")
-                .containsEntry("prompt_version", "verdict-v1");
+                .containsEntry("prompt_version", "verdict-v2");
+    }
+
+    @Test
+    void 판결_입력에는_재생성_조건만_담고_이유_선택지는_넣지_않는다() {
+        createPendingVerdict(JudgeType.BINARY);
+        when(client.model()).thenReturn("test-model");
+        when(client.generateJson(any())).thenReturn(BINARY_A);
+
+        generator.generate(pollId);
+
+        ArgumentCaptor<AiPrompt> prompt = ArgumentCaptor.forClass(AiPrompt.class);
+        verify(client).generateJson(prompt.capture());
+        JsonNode input = objectMapper.readTree(prompt.getValue().input());
+        assertThat(input.propertyNames()).containsExactly("title", "judgeType", "optionA", "optionB", "description");
     }
 
     @Test
