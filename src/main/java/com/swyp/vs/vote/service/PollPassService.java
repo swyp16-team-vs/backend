@@ -17,16 +17,14 @@ public class PollPassService {
     public void pass(String slug, Long memberId, long deviceId) {
 
         var target = eligibility.lockEligible(slug, memberId, deviceId);
-        // 복합 기본 키로 기기·사연마다 한 행만 유지한다. 패스는 투표 수에 포함되지 않는다.
         db.sql("""
                 INSERT INTO poll_pass(device_id, poll_id, last_passed_at)
-                VALUES (?, ?, ?) AS incoming
+                VALUES (:deviceId, :pollId, :lastPassedAt) AS incoming
                 ON DUPLICATE KEY UPDATE last_passed_at = incoming.last_passed_at
                 """)
-                .params(
-                        deviceId,
-                        target.poll().summary().id(),
-                        LocalDateTime.ofInstant(target.checkedAt(), ZoneOffset.UTC))
-                .update();
+            .param("deviceId", deviceId)
+            .param("pollId", target.poll().summary().id())
+            .param("lastPassedAt", LocalDateTime.ofInstant(target.checkedAt(), ZoneOffset.UTC))
+            .update();
     }
 }
