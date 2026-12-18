@@ -4,7 +4,6 @@ import com.swyp.vs.poll.domain.AiVerdict;
 import com.swyp.vs.poll.domain.AiVerdictStatus;
 import com.swyp.vs.poll.domain.Poll;
 import com.swyp.vs.poll.repository.AiVerdictRepository;
-import com.swyp.vs.poll.repository.ReasonOptionRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class AiVerdictService {
 
     private final AiVerdictRepository verdicts;
-    private final ReasonOptionRepository reasonOptions;
     private final Clock clock;
 
     Optional<VerdictJob> findPending(long pollId) {
@@ -71,12 +69,9 @@ public class AiVerdictService {
         return false;
     }
 
-    /** 판결 기록과 연결된 사연, 이유 선택지를 읽어 생성 작업에 필요한 값으로 묶는다. */
+    /** 판결 기록과 연결된 사연을 읽어 생성 작업에 필요한 값으로 묶는다. */
     private VerdictJob toJob(AiVerdict verdict) {
         Poll poll = verdict.getPoll();
-        var reasons = reasonOptions.findByPollIdOrderBySideAscDisplayOrderAsc(poll.getId()).stream()
-                .map(option -> new VerdictJob.Reason(option.getSide().name(), option.getBody()))
-                .toList();
         return new VerdictJob(
                 poll.getId(),
                 verdict.getAttemptCount(),
@@ -85,7 +80,6 @@ public class AiVerdictService {
                 poll.getTitle(),
                 poll.getOptionA(),
                 poll.getOptionB(),
-                poll.getBody(),
-                reasons);
+                poll.getBody());
     }
 }
