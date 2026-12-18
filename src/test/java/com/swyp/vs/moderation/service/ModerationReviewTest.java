@@ -1,9 +1,13 @@
 package com.swyp.vs.moderation.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import com.swyp.vs.TestcontainersConfiguration;
+import com.swyp.vs.moderation.ModerationQuery.ReviewReason;
 import com.swyp.vs.moderation.ModerationQuery.ReviewTarget;
+import com.swyp.vs.moderation.domain.ReviewQueued;
 import com.swyp.vs.moderation.repository.ReviewRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -13,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 
 @DataJpaTest
@@ -27,11 +32,13 @@ class ModerationReviewTest {
     @Autowired
     private ReviewRepository reviews;
 
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+
     private ModerationService service;
 
     @BeforeEach
     void setUp() {
-        service = new ModerationService(null, null, reviews, null, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new ModerationService(null, null, reviews, events, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -79,6 +86,25 @@ class ModerationReviewTest {
         insertReview(2L, NOW.minusSeconds(60), NOW);
 
         assertThat(service.findLastDecidedAt(ReviewTarget.POLL, 1L)).contains(last);
+    }
+
+    @Test
+    void AI_검사_실패도_결정_전_검토가_있으면_새로_만들지_않고_알림은_보낸다() {
+        insertReview(1L, NOW.minusSeconds(60), null);
+
+        service.queueForReview(1L, "abc", ReviewReason.AI_LIMIT_EXCEEDED);
+        entityManager.flush();
+
+        assertThat(countReviews(1L)).isEqualTo(1);
+        verify(events).publishEvent(new ReviewQueued("abc", ReviewReason.AI_LIMIT_EXCEEDED.description()));
+    }
+
+    @Test
+    void AI_검사_실패는_결정_전_검토가_없으면_새로_만든다() {
+        service.queueForReview(1L, "abc", ReviewReason.AI_FAILED);
+        entityManager.flush();
+
+        assertThat(countReviews(1L)).isEqualTo(1);
     }
 
     @Test

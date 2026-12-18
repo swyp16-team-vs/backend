@@ -94,7 +94,8 @@ public class ModerationService implements ModerationQuery {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void queueForReview(long pollId, String slug, ReviewReason reason) {
-        reviews.save(Review.queue(ReviewTargetType.POLL, pollId, clock.instant()));
+        // 신고로 만든 결정 전 검토가 있으면 그 검토를 함께 쓴다. 알림은 사유가 다르므로 그대로 보낸다.
+        openReviewIfAbsent(ReviewTarget.POLL, pollId);
         events.publishEvent(new ReviewQueued(slug, reason.description()));
     }
 
