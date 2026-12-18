@@ -4,7 +4,7 @@ import com.swyp.vs.vote.repository.OtherOpinionRepository.OpinionPreview;
 import java.time.Instant;
 import java.time.ZoneOffset;
 
-public record OtherOpinionResponse(String opinionId, String side, String nickname, String body, Instant createdAt) {
+public record OtherOpinionResponse(String publicId, String side, String nickname, String body, Instant createdAt) {
 
     public static OtherOpinionResponse from(OpinionPreview opinion) {
         return new OtherOpinionResponse(

@@ -1,8 +1,11 @@
 package com.swyp.vs.poll.service;
 
+import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.poll.PollQuery;
 import com.swyp.vs.poll.PollSummary;
 import com.swyp.vs.poll.domain.Poll;
+import com.swyp.vs.poll.domain.Visibility;
+import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.repository.AiVerdictRepository;
 import com.swyp.vs.poll.repository.PollRepository;
 import com.swyp.vs.poll.repository.ReasonOptionRepository;
@@ -53,15 +56,26 @@ public class PollQueryService implements PollQuery {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<VotePoll> findForVoteSubmission(String slug) {
+        return pollRepository.findBySlugForUpdate(slug).map(PollQueryService::toVotePoll);
+    }
+
+    @Override
+    public VotePoll getPublicPollForVoteResult(String slug) {
         return pollRepository
-                .findBySlugForUpdate(slug)
-                .map(poll -> new VotePoll(
-                        toSummary(poll),
-                        poll.getSlug(),
-                        poll.getTitle(),
-                        poll.getCategory().name(),
-                        poll.getOptionA(),
-                        poll.getOptionB()));
+                .findBySlug(slug)
+                .filter(poll -> poll.getVisibility() == Visibility.PUBLIC && !poll.isDeleted())
+                .map(PollQueryService::toVotePoll)
+                .orElseThrow(() -> new BusinessException(PollErrorCode.POLL_NOT_FOUND));
+    }
+
+    private static VotePoll toVotePoll(Poll poll) {
+        return new VotePoll(
+                toSummary(poll),
+                poll.getSlug(),
+                poll.getTitle(),
+                poll.getCategory().name(),
+                poll.getOptionA(),
+                poll.getOptionB());
     }
 
     private static PollSummary toSummary(Poll poll) {

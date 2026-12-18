@@ -35,5 +35,7 @@ public interface PollQuery {
                 .orElseThrow(() -> new BusinessException(PollErrorCode.POLL_NOT_FOUND));
     }
 
+    VotePoll getPublicPollForVoteResult(String slug);
+
     record VotePoll(PollSummary summary, String slug, String title, String category, String optionA, String optionB) {}
 }

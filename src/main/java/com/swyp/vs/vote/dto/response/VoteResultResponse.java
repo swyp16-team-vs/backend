@@ -3,7 +3,7 @@ package com.swyp.vs.vote.dto.response;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
-// response dto 들을 하나에 담는다.
+/** 투표 제출과 결과 조회가 공유하는 응답. 기타 의견은 전체 개수와 최신 공개 의견 최대 3개를 담는다. */
 public record VoteResultResponse(
         VotePollResponse poll,
         long totalVotes,

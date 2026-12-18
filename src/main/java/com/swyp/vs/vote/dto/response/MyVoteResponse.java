@@ -5,7 +5,7 @@ import java.util.List;
 
 public record MyVoteResponse(String side, List<SelectedReason> selectedReasons) {
 
-    public record SelectedReason(String reasonId, String body) {}
+    public record SelectedReason(String publicId, String body) {}
 
     public static MyVoteResponse from(int decisionValue, List<ReasonOptionSummary> selectedReasons) {
         if (decisionValue < 0 || decisionValue > 10) {

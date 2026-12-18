@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 public record ReasonResultResponse(
-        String reasonId,
+        String publicId,
         String side,
         String body,
         @JsonInclude(JsonInclude.Include.NON_NULL) Long selectedCount,

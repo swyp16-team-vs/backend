@@ -3,6 +3,7 @@ package com.swyp.vs.vote.repository;
 import com.swyp.vs.vote.domain.VoteReasonOption;
 import com.swyp.vs.vote.domain.VoteReasonOptionId;
 import java.util.List;
+import java.util.Set;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -38,4 +39,12 @@ public interface VoteReasonOptionRepository extends JpaRepository<VoteReasonOpti
             group by selection.id.reasonOptionId
             """)
     List<ReasonSelectionCount> countSelectionsByReasonOption(@Param("pollId") long pollId);
+
+    /**투표 한건에서 선택한 이유의 내부 ID 조회**/
+    @Query("""
+        select selection.id.reasonOptionId
+        from VoteReasonOption selection
+        where selection.id.voteId = :voteId
+        """)
+    Set<Long> findSelectedReasonOptionIds(@Param("voteId") long voteId);
 }
