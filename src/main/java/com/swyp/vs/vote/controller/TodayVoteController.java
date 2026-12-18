@@ -1,7 +1,5 @@
 package com.swyp.vs.vote.controller;
 
-import com.swyp.vs.common.auth.AuthenticatedMember;
-import com.swyp.vs.common.auth.LoginUser;
 import com.swyp.vs.common.response.ApiResponse;
 import com.swyp.vs.vote.dto.response.TodayVoteResponse;
 import com.swyp.vs.vote.service.TodayVoteQueryService;
@@ -15,7 +13,7 @@ public class TodayVoteController {
     private final TodayVoteQueryService service;
 
     @GetMapping("/api/v1/votes/today")
-    public ApiResponse<TodayVoteResponse> getToday(@LoginUser(optional = true) AuthenticatedMember member) {
+    public ApiResponse<TodayVoteResponse> getToday() {
         return ApiResponse.of(service.getToday());
     }
 }

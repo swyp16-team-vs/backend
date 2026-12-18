@@ -27,6 +27,7 @@ public class VoteResultController {
     private final OtherOpinionQueryService otherOpinionQueryService;
     private final VoteResultQueryService voteResultQueryService;
 
+    // 판결 결과 조회
     @GetMapping("/api/v1/polls/{slug}/result")
     public ResponseEntity<ApiResponse<VoteResultResponse>> getResult(
             @PathVariable("slug") String slug,

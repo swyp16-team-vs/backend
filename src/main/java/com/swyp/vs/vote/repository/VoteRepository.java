@@ -39,8 +39,9 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
     /**해당 회원이 사연에 투표한 적이 있는지**/
     boolean existsByPollIdAndMemberId(Long pollId, Long memberId);
 
-    /**(poll_id, member_id) -> 투표 찾기**/
+    /**(poll_id, member_id) -> 로그인한 사람의 투표 찾기**/
     Optional<Vote> findByPollIdAndMemberId(Long pollId, Long memberId);
-    /**(poll_id, device_id) -> 투표 찾기**/
-    Optional<Vote> findByPollIdAndDeviceId(Long pollId, Long deviceId);
+
+    /** (poll_id, device_id) & memberId IS NULL -> 비회원 투표 찾기*/
+    Optional<Vote> findByPollIdAndDeviceIdAndMemberIdIsNull(Long pollId, Long deviceId);
 }

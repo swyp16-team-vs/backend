@@ -3,6 +3,7 @@ package com.swyp.vs.auth.service;
 import com.swyp.vs.auth.domain.Device;
 import com.swyp.vs.auth.repository.DeviceRepository;
 import java.time.Clock;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,11 +26,23 @@ public class VisitorDevices {
         return visitorId != null && VISITOR_ID.matcher(visitorId).matches();
     }
 
-    // visitor_id 로 device 찾기
+    // 새로운 visitor_id 생성 및 db에 device 저장
     @Transactional
     public Long findOrCreate(String visitorId) {
         byte[] digest = OpaqueTokens.digest(visitorId);
         devices.ensureExists(digest, clock.instant());
         return devices.findByVisitorCookieDigest(digest).map(Device::getId).orElseThrow();
+    }
+
+    // 요청에 담긴 visitor_id가 이미 등록된 기기의 쿠키인지 확인
+    // -> 등록이 되어있다면 조회만 한다. (device 데이터 생성X)
+    @Transactional(readOnly = true)
+    public Optional<Long> findExistingDeviceId(String visitorId) {
+
+        if (!isValid(visitorId)) {
+            return Optional.empty();
+        }
+
+        return devices.findByVisitorCookieDigest(OpaqueTokens.digest(visitorId)).map(Device::getId);
     }
 }

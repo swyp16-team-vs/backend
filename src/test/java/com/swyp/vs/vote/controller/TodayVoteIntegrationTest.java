@@ -5,7 +5,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.common.id.RandomIds;
-import jakarta.servlet.http.Cookie;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -16,7 +15,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.convention.TestBean;
-import org.springframework.test.context.transaction.AfterTransaction;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,11 +33,9 @@ class TodayVoteIntegrationTest {
     Clock clock;
 
     static Clock clock() {
-        // KST 1월 1일 00:01. 서버의 UTC 날짜는 아직 전년도 12월 31일이다.
+        // 한국 시간 2031-01-01 00:01
         return Clock.fixed(Instant.parse("2030-12-31T15:01:00Z"), ZoneOffset.UTC);
     }
-
-    private Cookie visitor;
 
     @Test
     void 한국_자정부터_요청_시각까지_회원과_비회원_판결만_센다() throws Exception {
@@ -52,17 +48,17 @@ class TodayVoteIntegrationTest {
         addVote(poll, "2030-12-31 14:59:59.999999", false);
         addVote(poll, "2030-12-31 15:01:00.000001", false);
 
-        visitor = mvc.perform(get("/api/v1/votes/today"))
+        mvc.perform(get("/api/v1/votes/today"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.voteCount").value(0))
-                .andReturn()
-                .getResponse()
-                .getCookie("visitor_id");
+                .andExpect(cookie().doesNotExist("visitor_id"))
+                .andExpect(jsonPath("$.data.voteCount").value(0));
 
         addVote(poll, "2030-12-31 15:00:00.000000", true);
         addVote(poll, "2030-12-31 15:01:00.000000", false);
-        mvc.perform(get("/api/v1/votes/today").cookie(visitor))
+
+        mvc.perform(get("/api/v1/votes/today"))
                 .andExpect(status().isOk())
+                .andExpect(cookie().doesNotExist("visitor_id"))
                 .andExpect(jsonPath("$.data.voteCount").value(2));
     }
 
@@ -82,11 +78,5 @@ class TodayVoteIntegrationTest {
                 INSERT INTO vote(member_id,device_id,poll_id,decision_value,input_mode,created_at)
                 VALUES(?,?,?,10,'BUTTON',?)
                 """, member, device, poll, utcTime);
-    }
-
-    @AfterTransaction
-    void 방문자_필터가_별도_저장한_기기를_정리한다() {
-        if (visitor != null)
-            db.update("DELETE FROM device WHERE visitor_cookie_digest=UNHEX(SHA2(?,256))", visitor.getValue());
     }
 }
