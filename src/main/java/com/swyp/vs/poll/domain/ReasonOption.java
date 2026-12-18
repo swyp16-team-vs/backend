@@ -2,6 +2,7 @@ package com.swyp.vs.poll.domain;
 
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.CommonErrorCode;
+import com.swyp.vs.common.id.RandomIds;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

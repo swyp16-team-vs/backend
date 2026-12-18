@@ -1,0 +1,61 @@
+package com.swyp.vs.vote.service;
+
+import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_INVALID_REQUEST;
+
+import com.swyp.vs.common.exception.BusinessException;
+import com.swyp.vs.poll.PollQuery.ReasonOptionSummary;
+import com.swyp.vs.vote.dto.request.SubmitVoteRequest;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Component;
+
+@Component
+public class VoteSelectionValidator {
+
+    // 결정 값과 이유
+    public record Selection(int decisionValue, List<ReasonOptionSummary> selectedReasons) {}
+
+    // 사연 유형(binary, scale)에 맞게 투표값과 선택 이유 검증하기
+    public Selection validate(String judgeType, SubmitVoteRequest request, List<ReasonOptionSummary> pollReasons) {
+        int decisionValue;
+        String allowedReasonSide;
+
+        switch (judgeType) {
+            case "BINARY" -> {
+                if (request.score() != null || !("A".equals(request.side()) || "B".equals(request.side()))) {
+                    throw new BusinessException(VOTE_INVALID_REQUEST);
+                }
+
+                decisionValue = "A".equals(request.side()) ? 10 : 0;
+                allowedReasonSide = request.side();
+            }
+            case "SCALE" -> {
+                Integer score = request.score();
+                if (request.side() != null || score == null || score < 0 || score > 10) {
+                    throw new BusinessException(VOTE_INVALID_REQUEST);
+                }
+
+                decisionValue = score;
+                allowedReasonSide = "COMMON";
+            }
+            default -> throw new IllegalStateException("지원하지 않는 사연 유형: " + judgeType);
+        }
+
+        Set<String> requestedIds = new HashSet<>(request.reasonPublicIds());
+        if (requestedIds.size() != request.reasonPublicIds().size()) {
+            throw new BusinessException(VOTE_INVALID_REQUEST);
+        }
+
+        List<ReasonOptionSummary> selectedReasons = pollReasons.stream()
+                .filter(reason -> requestedIds.contains(reason.publicId()))
+                .filter(reason -> allowedReasonSide.equals(reason.side()))
+                .toList();
+
+        if (selectedReasons.size() != requestedIds.size()) {
+            throw new BusinessException(VOTE_INVALID_REQUEST);
+        }
+
+        return new Selection(decisionValue, selectedReasons);
+    }
+}

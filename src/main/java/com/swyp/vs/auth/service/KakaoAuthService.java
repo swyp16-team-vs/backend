@@ -8,7 +8,6 @@ import com.swyp.vs.auth.domain.OauthLoginAttempt;
 import com.swyp.vs.auth.dto.request.KakaoSignupRequest;
 import com.swyp.vs.auth.dto.response.KakaoSignupResponse;
 import com.swyp.vs.auth.exception.AuthErrorCode;
-import com.swyp.vs.auth.repository.DeviceRepository;
 import com.swyp.vs.auth.repository.OauthLoginAttemptRepository;
 import com.swyp.vs.auth.service.cookies.RefreshTokenService;
 import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
@@ -45,7 +44,7 @@ public class KakaoAuthService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private final OauthLoginAttemptRepository attempts;
-    private final DeviceRepository devices;
+    private final VisitorDevices visitors;
     private final RefreshTokenService refreshTokens;
     private final MemberQuery members;
     private final KakaoClient kakao;
@@ -62,9 +61,9 @@ public class KakaoAuthService {
     /**
      * returnTo, firstVote 여부를 검증한다.
      * 유효한 visitor_id 는 재사용하고, 카카오 인증 시도를 저장(state)
-     * 사용자를 카카오 로그인화면으로 보내는 인가 URL과 visitor_id 를 반환한다.
+     * 사용자를 카카오 로그인화면으로 보내는 인가 URL을 반환한다.
      */
-    public StartResult start(String returnTo, String firstVoteFlag, String visitorId) {
+    public URI start(String returnTo, String firstVoteFlag, String visitorId) {
         String path = returnTo == null ? "/" : returnTo;
         // 잘못된 returnTo 주소 오류
         if (!RETURN_PATH.matcher(path).matches()) {
@@ -75,8 +74,7 @@ public class KakaoAuthService {
             throw rejected(AUTH_INVALID_FIRST_VOTE_POPUP_FLAG);
         }
 
-        // visitor_id : 이미 있으면 그대로 사용, 없으면 새로 생성
-        String visitor = isValidVisitorId(visitorId) ? visitorId : newToken();
+        // 응답 쿠키에 사용한 값으로 로그인 시도를 묶는다.
         String state = newToken();
         // 카카오 URI
         URI location = kakao.authorizationUri(state);
@@ -86,7 +84,7 @@ public class KakaoAuthService {
         transaction.executeWithoutResult(status -> {
             int inserted = attempts.insertAttempt(
                     stateHash(state),
-                    digest(visitor),
+                    digest(visitorId),
                     path,
                     "true".equals(firstVoteFlag),
                     now.plus(kakaoProperties.stateTtl()));
@@ -95,7 +93,7 @@ public class KakaoAuthService {
             }
         });
 
-        return new StartResult(location, visitor); // 인가 URL 과 visitor_id 반환
+        return location;
     }
 
     /**
@@ -103,7 +101,7 @@ public class KakaoAuthService {
      * 신규 가입자는 kakao_signup 쿠키와 함께 signup 화면으로, 기존 회원은 refresh token을 발급하여 returnTo 경로로 보낸다.
      */
     public CallbackResult callback(String state, String code, String error, String visitorId) {
-        if (!isToken(state) || !isValidVisitorId(visitorId)) {
+        if (!isToken(state) || !VisitorDevices.isValid(visitorId)) {
             throw rejected(AUTH_INVALID_STATE);
         }
 
@@ -158,7 +156,7 @@ public class KakaoAuthService {
 
             // 기존 회원
             long memberId = member.get().id();
-            long deviceId = resolveDevice(visitorDigest, now);
+            long deviceId = visitors.findOrCreate(visitorId);
             String refreshToken = refreshTokens.issueInitial(memberId, deviceId, now); // 첫판결
             firstVoteCredit.ifAvailable(credit -> credit.linkEligibleVote(memberId, deviceId, now));
             return new CallbackResult(returnTo, "refresh_token", refreshToken, settings.refreshTtl());
@@ -170,7 +168,7 @@ public class KakaoAuthService {
      *  access, refresh token 을 발급하고 비회원 첫판결은 회원 계정에 연결한다.
      */
     public SignupResult signup(String signupToken, String visitorId, KakaoSignupRequest request) {
-        if (!isToken(signupToken) || !isValidVisitorId(visitorId)) {
+        if (!isToken(signupToken) || !VisitorDevices.isValid(visitorId)) {
             throw rejected(AUTH_SIGNUP_SESSION_INVALID);
         }
 
@@ -195,7 +193,7 @@ public class KakaoAuthService {
                     throw rejected(AUTH_ACCOUNT_ALREADY_EXISTS);
                 }
 
-                long deviceId = resolveDevice(visitorDigest, now);
+                long deviceId = visitors.findOrCreate(visitorId);
 
                 // 탈퇴 후 30일 이내 재가입 여부를 확인한다.
                 boolean eligible = !withdrawals.bonusRestricted(subject, now);
@@ -272,22 +270,12 @@ public class KakaoAuthService {
         return accepted;
     }
 
-    // device가 이미 있지 않은지 확인.
-    private long resolveDevice(byte[] visitorDigest, Instant now) {
-        devices.ensureExists(visitorDigest, now);
-        return devices.findByVisitorCookieDigest(visitorDigest).orElseThrow().getId();
-    }
-
     private String agreementVersion(MemberQuery.AgreementType type) {
         return switch (type) {
             case MINIMUM_AGE -> settings.agreements().minimumAge();
             case TERMS -> settings.agreements().terms();
             case PRIVACY -> settings.agreements().privacy();
         };
-    }
-
-    private static boolean isValidVisitorId(String value) {
-        return VisitorDevices.isValid(value);
     }
 
     private static boolean isToken(String value) {
@@ -315,8 +303,6 @@ public class KakaoAuthService {
     private static BusinessException rejected(AuthErrorCode code) {
         return new BusinessException(code);
     }
-
-    public record StartResult(URI location, String visitorId) {}
 
     public record CallbackResult(String returnTo, String cookieName, String cookieValue, Duration maxAge) {
 

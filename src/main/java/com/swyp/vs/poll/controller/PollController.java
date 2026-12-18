@@ -34,6 +34,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 조회는 공개 API이고 인증 연동 전까지 모든 조회자를 익명으로 본다. 등록은 로그인이 필요하다. */
+/** 모두 공개 API다. 공개 조회에는 기기 정보를 전달하고,
+ * 공유 미리보기는 방문자와 무관하게 응답한다. */
 @RestController
 @RequestMapping("/api/v1/polls")
 @RequiredArgsConstructor
@@ -58,24 +60,26 @@ public class PollController {
 
     @GetMapping
     public ApiResponse<List<PollCardResponse>> getPolls(
+            @VisitorDevice Long deviceId,
             @RequestParam(required = false) Set<Category> category,
             @RequestParam(defaultValue = "false") boolean openOnly,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "10") @Min(1) @Max(20) int size) {
+
         PollPage page = pollBrowseService.getPolls(
-                category == null ? Set.of() : category, openOnly, cursor, size, Viewer.anonymous());
+                category == null ? Set.of() : category, openOnly, cursor, size, new Viewer(null, deviceId));
         return ApiResponse.of(page.items(), page.meta());
     }
 
     @GetMapping("/{slug}")
-    public ApiResponse<PollDetailResponse> getPoll(@PathVariable String slug) {
-        return ApiResponse.of(pollBrowseService.getPoll(slug, Viewer.anonymous()));
+    public ApiResponse<PollDetailResponse> getPoll(@PathVariable String slug, @VisitorDevice Long deviceId) {
+        return ApiResponse.of(pollBrowseService.getPoll(slug, new Viewer(null, deviceId)));
     }
 
     @GetMapping("/{slug}/next")
-    public ApiResponse<NextPollResponse> getNextPoll(@PathVariable String slug) {
+    public ApiResponse<NextPollResponse> getNextPoll(@PathVariable String slug, @VisitorDevice Long deviceId) {
         return ApiResponse.of(
-                pollBrowseService.findNext(slug, Viewer.anonymous()).orElse(null));
+                pollBrowseService.findNext(slug, new Viewer(null, deviceId)).orElse(null));
     }
 
     @GetMapping("/{slug}/preview")

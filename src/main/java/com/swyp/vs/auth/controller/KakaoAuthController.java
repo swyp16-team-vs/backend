@@ -7,6 +7,7 @@ import com.swyp.vs.auth.config.AuthProperties;
 import com.swyp.vs.auth.dto.request.KakaoSignupRequest;
 import com.swyp.vs.auth.dto.response.KakaoSignupResponse;
 import com.swyp.vs.auth.exception.AuthErrorCode;
+import com.swyp.vs.auth.filter.VisitorIdFilter;
 import com.swyp.vs.auth.service.KakaoAuthService;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.response.ApiResponse;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -49,13 +51,9 @@ public class KakaoAuthController {
     public ResponseEntity<Void> start(
             @RequestParam(name = "returnTo", required = false) String returnTo,
             @RequestParam(name = "fromFirstVote", required = false) String firstVoteFlag,
-            @CookieValue(name = "visitor_id", required = false) String visitorId) {
+            @RequestAttribute(VisitorIdFilter.LOGIN_VISITOR_ID) String visitorId) {
         try {
-            var result = auth.start(returnTo, firstVoteFlag, visitorId);
-
-            return redirect(result.location())
-                    .header(HttpHeaders.SET_COOKIE, cookie("visitor_id", result.visitorId(), "/", Duration.ofDays(10)))
-                    .build();
+            return redirect(auth.start(returnTo, firstVoteFlag, visitorId)).build();
 
         } catch (BusinessException exception) {
             return redirectError(exception);
