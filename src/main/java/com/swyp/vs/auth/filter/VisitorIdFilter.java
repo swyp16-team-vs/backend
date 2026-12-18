@@ -65,28 +65,33 @@ public class VisitorIdFilter extends OncePerRequestFilter {
         return ROUTES.getOrDefault(request.getMethod(), List.of()).stream().noneMatch(pattern -> pattern.matches(path));
     }
 
-    /**기존 쿠키가 유효하면 그대로 사용, 없거나 형식이 잘못되었으면 새 값을 만든다.**/
+    /** 요청의 visitor_id가 등록된 기기와 일치하면 재사용하고, 그 외에는 새로 발급한다. */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
 
+        //cookie에 visitor_id 가 있는지 확인
         var cookie = WebUtils.getCookie(request, COOKIE);
-        boolean hadValidCookie = cookie != null && VisitorDevices.isValid(cookie.getValue());
-        String visitorId = hadValidCookie ? cookie.getValue() : OpaqueTokens.newToken(); // visitor_id 조회 OR 새로 생성
+        String requestedVisitorId  = cookie == null ? null : cookie.getValue();
+        //visitor_id 에 해당하는 device 가 존재하는지 확인
+        var existingDeviceId = visitors.findExistingDeviceId(requestedVisitorId );
+        boolean hadValidCookie= existingDeviceId.isPresent();
+        String visitorId;
+        long deviceId;
 
-        // visitorId로 device 를 저장한다.
-        long deviceId = visitors.findOrCreate(visitorId);
+        if(hadValidCookie){ //유효한 visitor_id 쿠키가 있다면
+            visitorId=requestedVisitorId ;
+            deviceId=existingDeviceId.orElseThrow();
+        }
+        else{
+            visitorId=OpaqueTokens.newToken();
+            deviceId=visitors.findOrCreate(visitorId);
+        }
 
-        // VisitorContext 에 deviceId hadValidCookie 를 저장한다.
-        // hadValidCookie = 브라우저가 이번 요청을 보낼 때 유효한 visitor_id 쿠키를 이미 가지고 있었는가
-        // true = 요청에 있던 유효한 쿠키를 재사용 / false = 쿠키가 없거나 형식이 잘못돼 새로 발급
         request.setAttribute(VisitorContext.ATTRIBUTE, new VisitorContext(deviceId, hadValidCookie));
 
-        // 로그인 시작은 응답으로 발급할 값과 정확히 같은 값으로 state를 묶는다.
-        // 콜백·가입은 필터 대상에서 제외되므로 실제 브라우저가 보낸 쿠키로만 state와 가입 토큰을 검증한다.
-        request.setAttribute(LOGIN_VISITOR_ID, visitorId);
+         request.setAttribute(LOGIN_VISITOR_ID, visitorId);
 
-        // 컨트롤러가 첫 투표에 400을 반환하더라도 이 쿠키로 다음 요청을 재시도할 수 있어야 한다.
         response.addHeader(HttpHeaders.SET_COOKIE, AuthCookies.cookie(COOKIE, visitorId, "/", TTL));
         chain.doFilter(request, response);
     }
