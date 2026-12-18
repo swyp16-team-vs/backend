@@ -38,6 +38,10 @@ public record EditPollRequest(
     /** 공백이 아닌 글자가 하나 이상 있다. null은 통과한다. */
     private static final String NOT_BLANK = "(?s).*\\S.*";
 
+    public EditPollRequest {
+        reasonOptions = ReasonOptionInput.withoutOther(reasonOptions);
+    }
+
     public PollEdit toEdit() {
         return new PollEdit(title, category, judgeType, optionA, optionB, body, duration);
     }

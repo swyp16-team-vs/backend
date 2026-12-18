@@ -58,4 +58,13 @@ public class OtherOpinion {
         opinion.createdAt = Objects.requireNonNull(now);
         return opinion;
     }
+
+    /** 공개 상태면 숨기고 true를 돌려준다. 이미 숨김이나 삭제 상태면 false다. */
+    public boolean hide() {
+        if (visibility != OtherOpinionVisibility.PUBLIC) {
+            return false;
+        }
+        visibility = OtherOpinionVisibility.HIDDEN;
+        return true;
+    }
 }

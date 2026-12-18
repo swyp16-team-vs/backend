@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.swyp.vs.common.auth.AuthenticatedMember;
 import com.swyp.vs.common.auth.LoginUser;
-import com.swyp.vs.common.auth.VisitorDevice;
+import com.swyp.vs.common.auth.VisitorContext;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.GlobalExceptionHandler;
 import com.swyp.vs.report.domain.ReportReason;
@@ -30,13 +30,17 @@ import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
-/** 토큰 검증은 auth의 테스트가 다루므로 여기서는 Authorization 헤더가 있으면 회원 1을, 없으면 비회원을 주입한다. 기기는 항상 7이다. */
+/**
+ * 토큰 검증은 auth의 테스트가 다루므로 여기서는 Authorization 헤더가 있으면 회원 1을, 없으면 비회원을 주입한다.
+ * 방문자 필터가 넣는 기기는 7이다.
+ */
 @ExtendWith(MockitoExtension.class)
 class ReportControllerTest {
 
@@ -55,7 +59,7 @@ class ReportControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new ReportController(service))
-                .setCustomArgumentResolvers(new OptionalLogin(), new Device())
+                .setCustomArgumentResolvers(new OptionalLogin())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -65,7 +69,7 @@ class ReportControllerTest {
         when(service.report(isNull(), eq(7L), eq(ReportTargetType.POLL), eq("abc"), eq(ReportReason.HATE_SPEECH)))
                 .thenReturn(new ReportResult(RESPONSE, true));
 
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(request(true).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.targetType").value("POLL"))
                 .andExpect(jsonPath("$.data.targetId").value("abc"))
@@ -76,7 +80,7 @@ class ReportControllerTest {
     void 반복_신고면_200을_돌려준다() throws Exception {
         when(service.report(isNull(), eq(7L), any(), any(), any())).thenReturn(new ReportResult(RESPONSE, false));
 
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(request(true).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk());
     }
 
@@ -84,7 +88,7 @@ class ReportControllerTest {
     void 로그인이면_회원으로_신고한다() throws Exception {
         when(service.report(eq(1L), eq(7L), any(), any(), any())).thenReturn(new ReportResult(RESPONSE, true));
 
-        mockMvc.perform(post(URL)
+        mockMvc.perform(request(true)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer x")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY))
@@ -93,7 +97,7 @@ class ReportControllerTest {
 
     @Test
     void 없는_사유면_400이다() throws Exception {
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content("""
+        mockMvc.perform(request(true).contentType(MediaType.APPLICATION_JSON).content("""
                                 {"targetType": "POLL", "targetId": "abc", "reason": "OTHER"}
                                 """))
                 .andExpect(status().isBadRequest())
@@ -103,7 +107,7 @@ class ReportControllerTest {
 
     @Test
     void 필수_값이_없으면_400이다() throws Exception {
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content("""
+        mockMvc.perform(request(true).contentType(MediaType.APPLICATION_JSON).content("""
                         {"targetType": "POLL", "targetId": " "}
                         """))
                 .andExpect(status().isBadRequest())
@@ -116,9 +120,21 @@ class ReportControllerTest {
         when(service.report(isNull(), eq(7L), any(), any(), any()))
                 .thenThrow(new BusinessException(ReportErrorCode.REPORT_TARGET_NOT_FOUND));
 
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(request(true).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("REPORT_TARGET_NOT_FOUND"));
+    }
+
+    @Test
+    void 유효한_쿠키_없이_신고하면_400이다() throws Exception {
+        mockMvc.perform(request(false).contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REPORT_VISITOR_REQUIRED"));
+        verifyNoInteractions(service);
+    }
+
+    private static MockHttpServletRequestBuilder request(boolean hadValidCookie) {
+        return post(URL).requestAttr(VisitorContext.ATTRIBUTE, new VisitorContext(7L, hadValidCookie));
     }
 
     private static class OptionalLogin implements HandlerMethodArgumentResolver {
@@ -135,23 +151,6 @@ class ReportControllerTest {
                 NativeWebRequest request,
                 WebDataBinderFactory binderFactory) {
             return request.getHeader(HttpHeaders.AUTHORIZATION) == null ? null : new AuthenticatedMember(1L, 9L);
-        }
-    }
-
-    private static class Device implements HandlerMethodArgumentResolver {
-
-        @Override
-        public boolean supportsParameter(MethodParameter parameter) {
-            return parameter.hasParameterAnnotation(VisitorDevice.class);
-        }
-
-        @Override
-        public Object resolveArgument(
-                MethodParameter parameter,
-                ModelAndViewContainer container,
-                NativeWebRequest request,
-                WebDataBinderFactory binderFactory) {
-            return 7L;
         }
     }
 }

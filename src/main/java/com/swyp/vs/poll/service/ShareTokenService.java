@@ -1,7 +1,6 @@
 package com.swyp.vs.poll.service;
 
 import com.swyp.vs.common.exception.BusinessException;
-import com.swyp.vs.common.exception.CommonErrorCode;
 import com.swyp.vs.poll.domain.Poll;
 import com.swyp.vs.poll.domain.ShareLink;
 import com.swyp.vs.poll.domain.Visibility;
@@ -33,13 +32,9 @@ public class ShareTokenService {
 
     /**
      * @param memberId 로그인 공유자면 회원 id, 아니면 null
-     * @param deviceId 공유자 기기 id. visitor_id 쿠키가 없으면 null이고 400으로 거절한다
+     * @param deviceId 공유자 기기 id
      */
-    public ShareTokenResponse issue(String slug, Long memberId, Long deviceId) {
-        if (deviceId == null) {
-            // 첫 요청에서 기기를 확보하는 방문자 필터(#63)가 들어오면 생기지 않는 경우다.
-            throw new BusinessException(CommonErrorCode.COMMON_BAD_REQUEST);
-        }
+    public ShareTokenResponse issue(String slug, Long memberId, long deviceId) {
         String token;
         try {
             token = transaction.execute(status -> issueOnce(slug, memberId, deviceId));

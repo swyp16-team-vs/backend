@@ -1,6 +1,10 @@
 package com.swyp.vs.vote.service;
 
+import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_OTHER_OPINION_REJECTED;
+
 import com.swyp.vs.common.auth.AuthenticatedMember;
+import com.swyp.vs.common.exception.BusinessException;
+import com.swyp.vs.moderation.ModerationQuery;
 import com.swyp.vs.poll.PollQuery;
 import com.swyp.vs.poll.PollQuery.ReasonOptionSummary;
 import com.swyp.vs.poll.PollQuery.VotePoll;
@@ -34,11 +38,17 @@ public class VoteSubmissionService {
     private final OtherOpinionRepository otherOpinionRepository;
     private final VoteResultReader voteResultReader;
     private final VoteEligibility eligibility;
+    private final ModerationQuery moderation;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public VoteResultResponse submit(
             String slug, AuthenticatedMember member, long deviceId, SubmitVoteRequest request) {
         Long memberId = member == null ? null : member.memberId();
+
+        // AI를 부르지 않는 로컬 욕설 사전 검사라 트랜잭션 안에서 하되, 사연 행을 잠그기 전에 해 다른 투표와 수정이 기다리지 않게 한다.
+        if (request.otherOpinion() != null && moderation.containsProfanity(request.otherOpinion())) {
+            throw new BusinessException(VOTE_OTHER_OPINION_REJECTED);
+        }
 
         var target = eligibility.lockEligible(slug, memberId, deviceId);
         VotePoll votePoll = target.poll();
@@ -48,10 +58,6 @@ public class VoteSubmissionService {
         List<ReasonOptionSummary> pollReasons = pollQuery.findReasonOptions(poll.id());
         var selection = selectionValidator.validate(poll.judgeType(), request, pollReasons);
 
-        /**
-         * 기타 의견이 있으면 욕설, 혐오 표현 검사가 이루어진다.
-         * 이 부분에 추가해야한다.
-         */
         Long shareLinkId = shareLinkQuery
                 .findAttribution(poll.id(), request.ref())
                 .map(ShareLinkQuery.Attribution::shareLinkId)
