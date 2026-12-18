@@ -22,9 +22,9 @@ public class PollPassService {
                 VALUES (:deviceId, :pollId, :lastPassedAt) AS incoming
                 ON DUPLICATE KEY UPDATE last_passed_at = incoming.last_passed_at
                 """)
-            .param("deviceId", deviceId)
-            .param("pollId", target.poll().summary().id())
-            .param("lastPassedAt", LocalDateTime.ofInstant(target.checkedAt(), ZoneOffset.UTC))
-            .update();
+                .param("deviceId", deviceId)
+                .param("pollId", target.poll().summary().id())
+                .param("lastPassedAt", LocalDateTime.ofInstant(target.checkedAt(), ZoneOffset.UTC))
+                .update();
     }
 }

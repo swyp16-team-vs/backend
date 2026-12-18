@@ -20,7 +20,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-
 @SpringBootTest(
         properties = {
             "spring.flyway.enabled=true",
@@ -31,13 +30,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import(TestcontainersConfiguration.class)
 class VisitorVoteIntegrationTest {
     /** visitor_id 쿠키 발급, 재시도, 투표 제출 후 결과 재조회 등*/
-
     @Autowired
     MockMvc mvc;
 
     @Autowired
     JdbcTemplate db;
-
 
     private final String slug = RandomIds.generate();
     private Cookie visitor;

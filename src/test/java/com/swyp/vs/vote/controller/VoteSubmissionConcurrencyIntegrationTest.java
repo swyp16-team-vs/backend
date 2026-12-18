@@ -7,9 +7,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.swyp.vs.TestcontainersConfiguration;
+import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
 import com.swyp.vs.common.id.RandomIds;
 import jakarta.servlet.http.Cookie;
-
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -26,20 +27,17 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
-import java.time.Instant;
 
 @SpringBootTest(
-    properties = {
-        "spring.flyway.enabled=true",
-        "spring.jpa.hibernate.ddl-auto=none",
-        "auth.frontend-origin=https://app.example.com"
-    })
+        properties = {
+            "spring.flyway.enabled=true",
+            "spring.jpa.hibernate.ddl-auto=none",
+            "auth.frontend-origin=https://app.example.com"
+        })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public class VoteSubmissionConcurrencyIntegrationTest {
     /**투표 제출 동시성 테스트*/
-
     @Autowired
     MockMvc mvc;
 
@@ -81,22 +79,22 @@ public class VoteSubmissionConcurrencyIntegrationTest {
         }
     }
 
-    @Test //여기서는 transactional 을 붙이지 않는다.
+    @Test // 여기서는 transactional 을 붙이지 않는다.
     void 같은_기기에서_동시에_투표하면_한_건만_저장된다() throws Exception {
         visitor = mvc.perform(get("/api/v1/polls/{slug}", slug))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getCookie("visitor_id");
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getCookie("visitor_id");
         assertThat(visitor).isNotNull();
 
         var start = new CyclicBarrier(2);
         Callable<ResultActions> submitVote = () -> {
             var request = post("/api/v1/polls/{slug}/votes", slug)
-                .cookie(visitor)
-                .header("Origin", "https://app.example.com")
-                .contentType("application/json")
-                .content("""
+                    .cookie(visitor)
+                    .header("Origin", "https://app.example.com")
+                    .contentType("application/json")
+                    .content("""
                             {"inputMethod":"BUTTON","side":"A","fullRead":false}
                             """);
 
@@ -108,13 +106,11 @@ public class VoteSubmissionConcurrencyIntegrationTest {
             var first = pool.submit(submitVote);
             var second = pool.submit(submitVote);
 
-            var responses = List.of(
-                first.get(10, TimeUnit.SECONDS),
-                second.get(10, TimeUnit.SECONDS));
+            var responses = List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
 
             assertThat(responses)
-                .extracting(response -> response.andReturn().getResponse().getStatus())
-                .containsExactlyInAnyOrder(201, 409);
+                    .extracting(response -> response.andReturn().getResponse().getStatus())
+                    .containsExactlyInAnyOrder(201, 409);
 
             for (var response : responses) {
                 if (response.andReturn().getResponse().getStatus() == 409) {
@@ -134,7 +130,7 @@ public class VoteSubmissionConcurrencyIntegrationTest {
 
     @Test
     void 같은_회원이_서로_다른_두_기기에서_동시에_투표하면_한_건만_저장된다() throws Exception {
-        //memberId 는 같고, visitor_id 는 다른 상태
+        // memberId 는 같고, visitor_id 는 다른 상태
         visitor = issueVisitorCookie();
         secondVisitor = issueVisitorCookie();
 
@@ -149,13 +145,11 @@ public class VoteSubmissionConcurrencyIntegrationTest {
             var first = pool.submit(memberVote(start, memberId, firstDeviceId, visitor));
             var second = pool.submit(memberVote(start, memberId, secondDeviceId, secondVisitor));
 
-            var responses = List.of(
-                first.get(10, TimeUnit.SECONDS),
-                second.get(10, TimeUnit.SECONDS));
+            var responses = List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
 
             assertThat(responses)
-                .extracting(response -> response.andReturn().getResponse().getStatus())
-                .containsExactlyInAnyOrder(201, 409);
+                    .extracting(response -> response.andReturn().getResponse().getStatus())
+                    .containsExactlyInAnyOrder(201, 409);
 
             for (var response : responses) {
                 if (response.andReturn().getResponse().getStatus() == 409) {
@@ -176,10 +170,10 @@ public class VoteSubmissionConcurrencyIntegrationTest {
 
     private Cookie issueVisitorCookie() throws Exception {
         Cookie cookie = mvc.perform(get("/api/v1/polls/{slug}", slug))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getCookie("visitor_id");
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getCookie("visitor_id");
 
         assertThat(cookie).isNotNull();
         return cookie;
@@ -192,17 +186,16 @@ public class VoteSubmissionConcurrencyIntegrationTest {
             """, Long.class, cookie.getValue());
     }
 
-    private Callable<ResultActions> memberVote(
-        CyclicBarrier start, long memberId, long deviceId, Cookie cookie) {
+    private Callable<ResultActions> memberVote(CyclicBarrier start, long memberId, long deviceId, Cookie cookie) {
         String accessToken = jwt.issue(memberId, deviceId, Instant.now());
 
         return () -> {
             var request = post("/api/v1/polls/{slug}/votes", slug)
-                .cookie(cookie)
-                .header("Authorization", "Bearer " + accessToken)
-                .header("Origin", "https://app.example.com")
-                .contentType("application/json")
-                .content("""
+                    .cookie(cookie)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .header("Origin", "https://app.example.com")
+                    .contentType("application/json")
+                    .content("""
                         {"inputMethod":"BUTTON","side":"A","fullRead":false}
                         """);
 
@@ -250,7 +243,6 @@ public class VoteSubmissionConcurrencyIntegrationTest {
             SELECT ?, ?, ?, id FROM level WHERE level_number = 1
             """, subject, subject, deviceId);
 
-        return db.queryForObject(
-            "SELECT id FROM member WHERE kakao_subject = ?", Long.class, subject);
+        return db.queryForObject("SELECT id FROM member WHERE kakao_subject = ?", Long.class, subject);
     }
 }

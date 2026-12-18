@@ -18,7 +18,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-
 @SpringBootTest(
         properties = {
             "spring.flyway.enabled=true",
@@ -34,7 +33,6 @@ class PollPassIntegrationTest {
 
     @Autowired
     JdbcTemplate db;
-
 
     private final String slug = RandomIds.generate();
     private Cookie visitor;
