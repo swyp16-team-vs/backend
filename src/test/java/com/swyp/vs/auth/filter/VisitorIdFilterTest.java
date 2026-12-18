@@ -7,6 +7,7 @@ import com.swyp.vs.auth.controller.VisitorDeviceArgumentResolver;
 import com.swyp.vs.auth.service.VisitorDevices;
 import com.swyp.vs.common.auth.VisitorContext;
 import jakarta.servlet.http.Cookie;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,7 +26,6 @@ class VisitorIdFilterTest {
         "GET,/polls/story/next",
         "GET,/polls/story/result",
         "GET,/polls/story/result/other-opinions",
-        "GET,/votes/today",
         "GET,/auth/kakao/start",
         "POST,/polls",
         "POST,/reports",
@@ -34,12 +34,14 @@ class VisitorIdFilterTest {
         "POST,/polls/story/passes",
         "POST,/polls/story/share-tokens"
     })
+
     void 적용_경로에서_같은_기기를_전달하고_쿠키를_10일_갱신한다(String method, String path) throws Exception {
         var request = new MockHttpServletRequest(method, "/app/api/v1" + path);
         request.setContextPath("/app");
         request.setCookies(new Cookie("visitor_id", "existing"));
         var response = new MockHttpServletResponse();
-        when(visitors.findOrCreate("existing")).thenReturn(7L);
+
+        when(visitors.findExistingDeviceId("existing")).thenReturn(Optional.of(7L));
 
         filter.doFilter(
                 request,
@@ -91,6 +93,7 @@ class VisitorIdFilterTest {
         var cookie = response.getCookie("visitor_id");
         assertThat(cookie).isNotNull();
         verify(visitors).findOrCreate(cookie.getValue());
+        verify(visitors).findExistingDeviceId(null);
         verifyNoMoreInteractions(visitors);
     }
 }

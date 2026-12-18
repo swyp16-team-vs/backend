@@ -29,6 +29,7 @@ import com.swyp.vs.poll.service.PollCreateService.Result;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +38,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
@@ -74,7 +76,6 @@ class PollCreateControllerTest {
 
     @BeforeEach
     void setUp() {
-        when(visitors.findOrCreate(anyString())).thenReturn(7L);
         mockMvc = MockMvcBuilders.standaloneSetup(new PollController(null, service))
                 .addFilters(new VisitorIdFilter(visitors))
                 .setCustomArgumentResolvers(new LoggedIn(), new VisitorDeviceArgumentResolver())
@@ -100,7 +101,7 @@ class PollCreateControllerTest {
                                 null),
                         false));
 
-        mockMvc.perform(post(URL)
+        mockMvc.perform(newVisitorRequest()
                         .header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY))
@@ -116,7 +117,7 @@ class PollCreateControllerTest {
 
     @Test
     void 멱등_키_헤더가_없으면_400() throws Exception {
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(newVisitorRequest().contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON_VALIDATION_FAILED"));
     }
@@ -128,7 +129,7 @@ class PollCreateControllerTest {
                  "optionA": "짜장면", "optionB": "", "reasonOptions": []}
                 """;
 
-        mockMvc.perform(post(URL)
+        mockMvc.perform(newVisitorRequest()
                         .header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
@@ -145,7 +146,7 @@ class PollCreateControllerTest {
                 + " \"duration\": \"HOURS_24\", \"optionA\": \"a\", \"optionB\": \"b\", \"reasonOptions\": ["
                 + String.join(",", java.util.Collections.nCopies(7, reason)) + "]}";
 
-        mockMvc.perform(post(URL)
+        mockMvc.perform(newVisitorRequest()
                         .header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
@@ -155,7 +156,7 @@ class PollCreateControllerTest {
 
     @Test
     void 알_수_없는_카테고리는_400() throws Exception {
-        mockMvc.perform(post(URL)
+        mockMvc.perform(newVisitorRequest()
                         .header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("DAILY", "UNKNOWN")))
@@ -167,7 +168,7 @@ class PollCreateControllerTest {
         when(service.create(eq(1L), eq(7L), eq(KEY), any()))
                 .thenThrow(new BusinessException(PollErrorCode.POLL_DAILY_LIMIT_EXCEEDED));
 
-        mockMvc.perform(post(URL)
+        mockMvc.perform(newVisitorRequest()
                         .header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY))
@@ -182,7 +183,7 @@ class PollCreateControllerTest {
                         ModerationErrorCode.MODERATION_PROFANITY_DETECTED,
                         List.of(new ValidationError("title", "욕설이나 혐오 표현이 들어 있어요"))));
 
-        mockMvc.perform(post(URL)
+        mockMvc.perform(newVisitorRequest()
                         .header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY))
@@ -193,6 +194,7 @@ class PollCreateControllerTest {
 
     @Test
     void 요청의_방문_기기를_작성자_기기로_전달한다() throws Exception {
+        when(visitors.findExistingDeviceId("visitor-1")).thenReturn(Optional.of(7L));
         when(service.create(eq(1L), eq(7L), eq(KEY), any()))
                 .thenThrow(new BusinessException(PollErrorCode.POLL_DAILY_LIMIT_EXCEEDED));
 
@@ -203,8 +205,13 @@ class PollCreateControllerTest {
                         .content(BODY))
                 .andExpect(status().isTooManyRequests());
 
-        verify(visitors).findOrCreate("visitor-1");
+        verify(visitors).findExistingDeviceId("visitor-1");
         verify(service).create(eq(1L), eq(7L), eq(KEY), any());
+    }
+
+    private MockHttpServletRequestBuilder newVisitorRequest() {
+        when(visitors.findOrCreate(anyString())).thenReturn(7L);
+        return post(URL);
     }
 
     private static class LoggedIn implements HandlerMethodArgumentResolver {
