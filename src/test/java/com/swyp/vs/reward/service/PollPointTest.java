@@ -166,6 +166,21 @@ class PollPointTest {
     }
 
     @Test
+    void 설정값이_바뀌어도_실제로_지급한_만큼만_회수한다() {
+        Member author = fixture.member(true, Instant.now());
+        var registered = register(author);
+        // 지급 당시 설정값이 15였던 상황을 원장 금액으로 재현한다.
+        db.update(
+                "UPDATE point SET delta = 15 WHERE poll_id = ? AND action_type = 'POLL_REGISTRATION'",
+                registered.poll().getId());
+
+        deletes.delete(author.id(), slug(registered));
+
+        assertThat(fixture.points(author.id(), "POLL_REGISTRATION_REVOKED")).isEqualTo(-15);
+        assertThat(fixture.points(author.id())).isEqualTo(50);
+    }
+
+    @Test
     void 일반_등록_포인트를_받지_않은_사연은_삭제해도_회수하지_않는다() {
         Member author = fixture.member(true, Instant.now());
         register(author);

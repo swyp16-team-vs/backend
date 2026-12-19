@@ -49,17 +49,14 @@ public class PointRewardService implements PointRewarder {
 
     @Override
     public void revokePollRegistration(long memberId, long pollId, long sourceEventId, Instant now) {
-        if (!points.existsByPollIdAndActionType(pollId, PointAction.POLL_REGISTRATION.name())) {
-            return;
-        }
-        ledger.grant(
-                memberId,
-                pollId,
-                sourceEventId,
-                List.of(new Entry(
-                        PointAction.POLL_REGISTRATION_REVOKED,
-                        -properties.poll().registration())),
-                now);
+        // 지급 뒤 설정값이 바뀌어도 받은 만큼만 되돌리도록 원장의 실제 지급액을 쓴다.
+        points.findDeltaByPollIdAndActionType(pollId, PointAction.POLL_REGISTRATION.name())
+                .ifPresent(granted -> ledger.grant(
+                        memberId,
+                        pollId,
+                        sourceEventId,
+                        List.of(new Entry(PointAction.POLL_REGISTRATION_REVOKED, -granted)),
+                        now));
     }
 
     @Override
