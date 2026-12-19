@@ -4,11 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.member.MemberQuery;
-import java.time.Clock;
-import java.time.Instant;
+import com.swyp.vs.reward.service.MutableClockConfig.MutableClock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,14 +19,11 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@Import({TestcontainersConfiguration.class, AttendanceServiceTest.ClockConfig.class})
+@Import({TestcontainersConfiguration.class, MutableClockConfig.class})
 @SpringBootTest
 class AttendanceServiceTest {
 
@@ -225,40 +220,5 @@ class AttendanceServiceTest {
                 member[0],
                 eventId,
                 delta);
-    }
-
-    /** 날짜를 넘겨 가며 출석을 검증하기 위한 시계 */
-    static class MutableClock extends Clock {
-
-        private volatile Instant now = Instant.parse("2026-12-01T00:00:00Z");
-
-        void set(Instant instant) {
-            now = instant;
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class ClockConfig {
-
-        @Bean
-        @Primary
-        MutableClock mutableClock() {
-            return new MutableClock();
-        }
     }
 }

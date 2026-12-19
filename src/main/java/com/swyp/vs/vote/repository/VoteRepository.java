@@ -4,6 +4,7 @@ import com.swyp.vs.vote.domain.Vote;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -32,6 +33,17 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
     List<DecisionCount> countVotesByDecisionValue(@Param("pollId") long pollId);
 
     long countByCreatedAtBetween(Instant start, Instant end);
+
+    /** 포인트 순번용: 회원의 오늘(KST) 투표 수 */
+    long countByMemberIdAndCreatedAtGreaterThanEqual(long memberId, Instant from);
+
+    /** 연속 판결 판정용: 회원의 최근 투표 시각, 최신순 */
+    @Query("""
+        select v.createdAt from Vote v
+        where v.memberId = :memberId
+        order by v.createdAt desc, v.id desc
+        """)
+    List<Instant> findRecentCreatedAt(@Param("memberId") long memberId, Limit limit);
 
     /**해당 device 로 사연에 투표한 적 있는지**/
     boolean existsByPollIdAndDeviceId(Long pollId, Long deviceId);

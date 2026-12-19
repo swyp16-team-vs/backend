@@ -9,6 +9,7 @@ import com.swyp.vs.moderation.ModerationQuery.StoryText;
 import com.swyp.vs.poll.dto.request.CreatePollRequest;
 import com.swyp.vs.poll.dto.request.CreatePollRequest.ReasonOptionInput;
 import com.swyp.vs.poll.dto.response.CreatePollResponse;
+import com.swyp.vs.poll.dto.response.CreatePollResponse.RewardResponse;
 import com.swyp.vs.poll.service.PollRegistrar.Registered;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -71,7 +72,12 @@ public class PollCreateService {
                     ? replayed(registered, story, reasonBodies)
                     : new Result(
                             CreatePollResponse.from(
-                                    registered.poll(), registered.aiVerdictStatus(), check.privacyWarning()),
+                                    registered.poll(),
+                                    registered.aiVerdictStatus(),
+                                    check.privacyWarning(),
+                                    RewardResponse.of(
+                                            registered.reward().earnedPoints(),
+                                            registered.reward().levelUp())),
                             false);
         } catch (DataIntegrityViolationException exception) {
             // 잠금 아래에서 확인하므로 거의 오지 않는 경로다. 같은 키가 방금 저장됐으면 그 사연을 돌려준다.
@@ -89,7 +95,8 @@ public class PollCreateService {
                 CreatePollResponse.from(
                         registered.poll(),
                         registered.aiVerdictStatus(),
-                        moderation.hasPrivacyPattern(story, reasonBodies)),
+                        moderation.hasPrivacyPattern(story, reasonBodies),
+                        null),
                 true);
     }
 
