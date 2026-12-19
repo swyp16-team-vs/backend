@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
+import com.swyp.vs.DatabaseCleaner;
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.ai.AiCallException;
 import com.swyp.vs.ai.AiPrompt;
@@ -80,6 +81,8 @@ class PollCreateServiceTest {
 
     @BeforeEach
     void setUp() {
+        // 검토 건수를 전체 테이블로 검증하므로 다른 테스트가 남긴 검토가 섞이지 않게 한다.
+        DatabaseCleaner.clean(jdbc);
         AiMemberFixture.create(jdbc);
         answerMeaningless("{\"meaningless\":false}");
     }

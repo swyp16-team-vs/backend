@@ -2,6 +2,7 @@ package com.swyp.vs.member.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.swyp.vs.DatabaseCleaner;
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.member.dto.request.ChangeNicknameRequest;
@@ -17,6 +18,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.RepetitionInfo;
@@ -25,7 +27,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -37,7 +38,6 @@ import org.springframework.transaction.support.TransactionTemplate;
             "spring.jpa.hibernate.ddl-auto=validate",
             "spring.datasource.hikari.maximum-pool-size=10"
         })
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class NicknameConcurrencyTest {
 
     private static final long FIRST_ID = 701L;
@@ -58,8 +58,16 @@ class NicknameConcurrencyTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @AfterEach
+    void tearDown() {
+        // 다음 클래스에 고정 id를 남기지 않는다.
+        DatabaseCleaner.clean(jdbc);
+    }
+
     @BeforeEach
     void setUp() {
+        // 고정 id와 전역 닉네임 사용 수를 검증하므로 빈 DB에서 시작한다.
+        DatabaseCleaner.clean(jdbc);
         // 두 회원의 생성은 이곳에서만 수행한다.
         createMember(FIRST_ID, FIRST_NICKNAME);
         createMember(SECOND_ID, SECOND_NICKNAME);
