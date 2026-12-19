@@ -48,9 +48,26 @@ public class ServerEventService implements ServerEventLog {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public long recordVoteSubmitted(long memberId, long deviceId, long pollId, long voteId, Instant now) {
-        return events.save(ServerEvent.voteSubmitted(memberId, deviceId, pollId, voteId, now))
-                .getId();
+    public long recordVoteSubmitted(VoteSubmission vote, Instant now) {
+        return events.save(ServerEvent.voteSubmitted(vote, now)).getId();
+    }
+
+    @Override
+    public long countPollCreated(long memberId) {
+        return events.countByMemberIdAndEventType(memberId, ServerEvent.POLL_CREATED);
+    }
+
+    @Override
+    public VoteStats voteStats(long memberId, String category, int dawnEndHour) {
+        var row = events.voteStats(memberId, ServerEvent.VOTE_SUBMITTED, category, dawnEndHour);
+        return new VoteStats(
+                row.getTotal(),
+                row.getFullRead(),
+                row.getReasonSelected(),
+                row.getOtherOpinion(),
+                row.getSameCategory(),
+                row.getCategories(),
+                row.getDawn());
     }
 
     @Override

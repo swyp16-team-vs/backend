@@ -17,6 +17,7 @@ import com.swyp.vs.poll.repository.ReasonOptionRepository;
 import com.swyp.vs.poll.service.PollDeleteService;
 import com.swyp.vs.poll.service.PollRegistrar;
 import com.swyp.vs.poll.service.PollRegistrar.Registered;
+import com.swyp.vs.reward.UnlockedBadge;
 import com.swyp.vs.reward.service.PointFixture.Member;
 import com.swyp.vs.reward.service.PointFixture.TestPoll;
 import com.swyp.vs.vote.domain.InputMode;
@@ -152,6 +153,29 @@ class PollPointTest {
         assertThat(fixture.points(author.id())).isEqualTo(35 + 70);
         assertThat(registered.reward().levelUp()).isTrue();
         assertThat(fixture.level(author.id())).isEqualTo(2);
+    }
+
+    @Test
+    void 첫_등록_응답에_첫_사연_뱃지가_해금되고_두_번째는_비어_있다() {
+        Member author = fixture.member(true, Instant.now());
+
+        var first = register(author);
+        var second = register(author);
+
+        assertThat(first.reward().unlockedBadges()).containsExactly(new UnlockedBadge(2, "첫 사연"));
+        assertThat(second.reward().unlockedBadges()).isEmpty();
+    }
+
+    @Test
+    void 다섯_번째_등록에_고민_많은_사람을_주고_삭제한_사연도_센다() {
+        Member author = fixture.member(true, Instant.now());
+        for (int i = 0; i < 4; i++) {
+            deletes.delete(author.id(), slug(register(author)));
+        }
+
+        var fifth = register(author);
+
+        assertThat(fifth.reward().unlockedBadges()).containsExactly(new UnlockedBadge(26, "고민 많은 사람"));
     }
 
     @Test

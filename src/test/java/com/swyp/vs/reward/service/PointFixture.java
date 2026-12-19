@@ -12,6 +12,8 @@ import com.swyp.vs.poll.repository.AiVerdictRepository;
 import com.swyp.vs.poll.repository.PollRepository;
 import com.swyp.vs.poll.repository.ReasonOptionRepository;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -72,12 +74,16 @@ class PointFixture {
 
     /** 일주일 기한의 양자택일 사연. 포인트 없이 저장소로 바로 만든다. */
     TestPoll poll(Member author, Instant createdAt) {
+        return poll(author, createdAt, Category.DAILY);
+    }
+
+    TestPoll poll(Member author, Instant createdAt, Category category) {
         return tx.execute(status -> {
             Poll poll = polls.save(Poll.create(
                     author.id(),
                     author.deviceId(),
                     "점심 메뉴",
-                    Category.DAILY,
+                    category,
                     JudgeType.BINARY,
                     "짜장면",
                     "짬뽕",
@@ -109,6 +115,33 @@ class PointFixture {
     int rows(long memberId, String action) {
         return db.queryForObject(
                 "SELECT COUNT(*) FROM point WHERE member_id = ? AND action_type = ?", Integer.class, memberId, action);
+    }
+
+    /**
+     * 앞서 한 로그인 투표를 이벤트로만 남긴다. 판결 뱃지는 이벤트로 세므로 임계값 직전 상태를 빠르게 만든다.
+     */
+    void priorVotes(
+            Member voter, int count, String category, boolean fullRead, boolean reason, boolean opinion, Instant at) {
+        for (int i = 0; i < count; i++) {
+            db.update(
+                    """
+                    INSERT INTO server_event (member_id, event_type, idempotency_key, category,
+                                              read_full, reason_selected, other_opinion, occurred_at)
+                    VALUES (?, 'VOTE_SUBMITTED', ?, ?, ?, ?, ?, ?)
+                    """,
+                    voter.id(),
+                    "test-vote:" + UUID.randomUUID(),
+                    category,
+                    fullRead,
+                    reason,
+                    opinion,
+                    LocalDateTime.ofInstant(at, ZoneOffset.UTC));
+        }
+    }
+
+    List<Long> badges(long memberId) {
+        return db.queryForList(
+                "SELECT badge_id FROM member_badge WHERE member_id = ? ORDER BY badge_id", Long.class, memberId);
     }
 
     int level(long memberId) {

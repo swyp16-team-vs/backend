@@ -138,6 +138,26 @@ class AttendanceServiceTest {
     }
 
     @Test
+    void 연속_7일째에_개근_배심원_뱃지를_준다() {
+        long[] member = newMember(true);
+
+        for (int day = 0; day < 6; day++) {
+            onDay(DAY_1.plusDays(day));
+            attendance.attendToday(member[0], member[1]);
+        }
+        assertThat(badgeIds(member[0])).isEmpty();
+
+        onDay(DAY_1.plusDays(6));
+        attendance.attendToday(member[0], member[1]);
+
+        assertThat(badgeIds(member[0])).containsExactly(22L);
+    }
+
+    private List<Long> badgeIds(long memberId) {
+        return db.queryForList("SELECT badge_id FROM member_badge WHERE member_id = ?", Long.class, memberId);
+    }
+
+    @Test
     void 연속이_끊긴_뒤_새로_7일을_채우면_다시_15점을_준다() {
         long[] member = newMember(true);
 

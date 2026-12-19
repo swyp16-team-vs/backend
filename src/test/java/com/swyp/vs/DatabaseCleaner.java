@@ -9,11 +9,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * 공유 DB에서 고정 id나 전역 집계에 의존하는 테스트가 빈 DB에서 시작하게 한다.
- * Flyway 시드(레벨, 닉네임 단어)와 이력은 남긴다.
+ * Flyway 시드(레벨, 닉네임 단어, 뱃지)와 이력은 남긴다.
  */
 public final class DatabaseCleaner {
 
-    private static final Set<String> KEEP = Set.of("flyway_schema_history", "level", "nickname_word");
+    private static final Set<String> KEEP = Set.of("flyway_schema_history", "level", "nickname_word", "badge");
 
     private DatabaseCleaner() {}
 

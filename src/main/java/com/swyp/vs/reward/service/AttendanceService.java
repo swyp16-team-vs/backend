@@ -3,6 +3,7 @@ package com.swyp.vs.reward.service;
 import com.swyp.vs.activity.ServerEventLog;
 import com.swyp.vs.reward.AttendanceRecorder;
 import com.swyp.vs.reward.domain.Attendance;
+import com.swyp.vs.reward.domain.BadgeCode;
 import com.swyp.vs.reward.domain.PointAction;
 import com.swyp.vs.reward.repository.AttendanceRepository;
 import com.swyp.vs.reward.service.PointLedger.Entry;
@@ -11,6 +12,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -30,6 +32,7 @@ public class AttendanceService implements AttendanceRecorder {
     private final AttendanceRepository attendances;
     private final ServerEventLog serverEvents;
     private final PointLedger ledger;
+    private final BadgeGranter badges;
     private final RewardProperties properties;
     private final Clock clock;
 
@@ -63,12 +66,16 @@ public class AttendanceService implements AttendanceRecorder {
         if (withFirstBonus) {
             entries.add(new Entry(PointAction.FIRST_ATTENDANCE, settings.first()));
         }
-        if (isSeventhStreakDay(memberId, today)) {
+        boolean seventhStreakDay = isSeventhStreakDay(memberId, today);
+        if (seventhStreakDay) {
             entries.add(new Entry(PointAction.ATTENDANCE_STREAK_7, settings.streak7()));
         }
 
         long eventId = serverEvents.recordAttendance(memberId, deviceId, today, now);
         ledger.grant(memberId, null, eventId, entries, now);
+        if (seventhStreakDay) {
+            badges.grant(memberId, EnumSet.of(BadgeCode.ATTENDANCE_STREAK_7), now);
+        }
     }
 
     /**

@@ -12,6 +12,7 @@ import com.swyp.vs.poll.domain.Poll;
 import com.swyp.vs.poll.domain.PollDuration;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.repository.PollRepository;
+import com.swyp.vs.reward.UnlockedBadge;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.Duration;
@@ -108,6 +109,29 @@ class ShareTokenServiceTest {
         assertThat(loggedIn).isEqualTo(anonymous);
         assertThat(sharerMemberOf(loggedIn)).isEqualTo(member);
         assertThat(countLinks()).isEqualTo(1);
+    }
+
+    @Test
+    void 로그인_회원의_첫_발급에_첫_공유_뱃지를_해금하고_다시_받으면_비어_있다() {
+        long member = insertMember();
+        long device = insertDevice();
+
+        var first = service.issue(slug, member, device);
+        var again = service.issue(slug, member, device);
+
+        assertThat(first.unlockedBadges()).containsExactly(new UnlockedBadge(3, "첫 공유"));
+        assertThat(again.unlockedBadges()).isEmpty();
+    }
+
+    @Test
+    void 비로그인_토큰에_회원을_연결할_때_첫_공유_뱃지를_해금한다() {
+        long device = insertDevice();
+        long member = insertMember();
+        assertThat(service.issue(slug, null, device).unlockedBadges()).isEmpty();
+
+        var linked = service.issue(slug, member, device);
+
+        assertThat(linked.unlockedBadges()).containsExactly(new UnlockedBadge(3, "첫 공유"));
     }
 
     @Test

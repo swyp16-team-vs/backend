@@ -4,6 +4,7 @@ import com.swyp.vs.poll.domain.AiVerdictStatus;
 import com.swyp.vs.poll.domain.Category;
 import com.swyp.vs.poll.domain.JudgeType;
 import com.swyp.vs.poll.domain.Poll;
+import com.swyp.vs.reward.UnlockedBadge;
 import java.time.Instant;
 import java.util.List;
 
@@ -37,13 +38,11 @@ public record CreatePollResponse(
                 reward);
     }
 
-    /** @param unlockedBadges 해금된 뱃지. 뱃지 기능 전까지 항상 빈 배열이다. */
+    /** @param unlockedBadges 이번 등록으로 해금된 뱃지. 없으면 빈 배열이다. */
     public record RewardResponse(int earnedPoints, boolean levelUp, List<UnlockedBadge> unlockedBadges) {
 
-        public static RewardResponse of(int earnedPoints, boolean levelUp) {
-            return new RewardResponse(earnedPoints, levelUp, List.of());
+        public RewardResponse {
+            unlockedBadges = List.copyOf(unlockedBadges);
         }
     }
-
-    public record UnlockedBadge(String code, String name) {}
 }
