@@ -13,6 +13,7 @@ import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.GlobalExceptionHandler;
 import com.swyp.vs.member.MemberQuery;
+import com.swyp.vs.reward.AttendanceRecorder;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -77,7 +78,8 @@ class WithdrawalControllerTest {
                 Duration.ofDays(14),
                 new AuthProperties.AgreementVersions("v1", "v1", "v1"));
 
-        var resolver = new LoginUserArgumentResolver(accessTokens, members, withdrawals, properties);
+        var resolver = new LoginUserArgumentResolver(
+                accessTokens, members, withdrawals, properties, org.mockito.Mockito.mock(AttendanceRecorder.class));
 
         mockMvc = MockMvcBuilders.standaloneSetup(new WithdrawalController(withdrawals, processor))
                 .setCustomArgumentResolvers(resolver)

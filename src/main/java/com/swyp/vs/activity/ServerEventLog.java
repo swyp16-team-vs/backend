@@ -1,6 +1,7 @@
 package com.swyp.vs.activity;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Optional;
 
@@ -19,6 +20,9 @@ public interface ServerEventLog {
             String idempotencyKey,
             byte[] requestHash,
             Instant now);
+
+    /** 출석을 기록하고 이벤트 id를 반환한다. 호출하는 쪽의 트랜잭션에 참여한다. */
+    long recordAttendance(long memberId, long deviceId, LocalDate kstDate, Instant now);
 
     /** @param pollId 사연이 삭제돼 연결이 끊겼으면 null */
     record RecordedPollCreation(Long pollId, byte[] requestHash) {

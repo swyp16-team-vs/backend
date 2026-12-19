@@ -15,6 +15,7 @@ import com.swyp.vs.auth.service.oauth.FirstVoteCredit;
 import com.swyp.vs.auth.service.oauth.KakaoClient;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.member.MemberQuery;
+import com.swyp.vs.reward.AttendanceRecorder;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -43,6 +44,8 @@ public class KakaoAuthService {
     private static final Pattern OPAQUE_TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int DEFAULT_PROFILE_IMAGE = 1;
+    private static final int MAX_PROFILE_IMAGE = 9;
     private final OauthLoginAttemptRepository attempts;
     private final VisitorDevices visitors;
     private final RefreshTokenService refreshTokens;
@@ -57,6 +60,7 @@ public class KakaoAuthService {
     private final WithdrawalProcessor processor;
     // 첫판결
     private final ObjectProvider<FirstVoteCredit> firstVoteCredit;
+    private final AttendanceRecorder attendances;
 
     /**
      * returnTo, firstVote 여부를 검증한다.
@@ -187,6 +191,7 @@ public class KakaoAuthService {
                 OauthLoginAttempt attempt = attempts.findBySignupTokenDigest(signupDigest)
                         .orElseThrow(() -> rejected(AUTH_SIGNUP_SESSION_INVALID));
                 Map<MemberQuery.AgreementType, String> versions = validateAgreements(request);
+                int imgProfile = validateProfileImage(request.imgProfile());
                 String subject = attempt.getKakaoSubject();
 
                 if (members.findByKakaoSubject(subject).isPresent()) {
@@ -199,7 +204,9 @@ public class KakaoAuthService {
                 boolean eligible = !withdrawals.bonusRestricted(subject, now);
 
                 // 회원 등록
-                var member = members.registerKakaoMember(subject, deviceId, versions, now, eligible);
+                var member = members.registerKakaoMember(subject, deviceId, versions, now, eligible, imgProfile);
+                // 가입일 출석을 가입과 함께 커밋한다. 첫 출석 보너스는 이 경로에서만 주므로 가입일 출석 PK로 한 번만 들어간다.
+                attendances.attendOnSignup(member.id(), deviceId, eligible);
                 String refreshToken = refreshTokens.issueInitial(member.id(), deviceId, now);
                 String accessToken = accessTokens.issue(member.id(), deviceId, now);
                 // 비회원 첫판결을 회원 계정에 연결
@@ -220,6 +227,17 @@ public class KakaoAuthService {
             }
             throw rejected(AUTH_SIGNUP_TEMPORARILY_UNAVAILABLE);
         }
+    }
+
+    // 프로필 캐릭터는 선택 입력이며 보내지 않으면 기본 캐릭터를 쓴다.
+    static int validateProfileImage(Integer imgProfile) {
+        if (imgProfile == null) {
+            return DEFAULT_PROFILE_IMAGE;
+        }
+        if (imgProfile < 1 || imgProfile > MAX_PROFILE_IMAGE) {
+            throw rejected(AUTH_INVALID_SIGNUP_REQUEST);
+        }
+        return imgProfile;
     }
 
     // 가입 동의서가 명확한지 판별

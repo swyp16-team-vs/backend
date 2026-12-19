@@ -7,6 +7,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface PointRepository extends Repository<Point, Long> {
 
+    Point save(Point point);
+
     @Query(value = """
                     SELECT COALESCE(SUM(delta), 0)
                     FROM point
