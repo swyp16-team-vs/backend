@@ -1,7 +1,6 @@
 package com.swyp.vs.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
 import com.swyp.vs.VsApplication;
 import com.swyp.vs.member.MemberQuery;
@@ -13,7 +12,6 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.scheduling.TaskScheduler;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -78,14 +76,10 @@ class WithdrawalRestartRecoveryTest {
     private ConfigurableApplicationContext startApp(MySQLContainer mysql, boolean schedulingEnabled) {
         var app = new SpringApplicationBuilder(VsApplication.class);
 
-        if (!schedulingEnabled) {
-            // 첫 번째 앱에만 적용한다. 두 번째 앱은 운영 코드의 TaskScheduler를 쓴다.
-            app.initializers(
-                    context -> context.getBeanFactory().registerSingleton("taskScheduler", mock(TaskScheduler.class)));
-        }
-
+        // 테스트 설정은 스케줄링을 끈다. 재기동한 두 번째 앱만 운영과 같이 켠다.
         return app.run(
                 "--server.port=0",
+                "--vs.scheduling.enabled=" + schedulingEnabled,
                 "--spring.docker.compose.enabled=false",
                 "--spring.datasource.url=" + mysql.getJdbcUrl(),
                 "--spring.datasource.username=" + mysql.getUsername(),

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import com.swyp.vs.DatabaseCleaner;
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.moderation.ModerationQuery.ReviewReason;
 import com.swyp.vs.moderation.ModerationQuery.ReviewTarget;
@@ -12,6 +13,7 @@ import com.swyp.vs.moderation.repository.ReviewRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,8 +38,13 @@ class ModerationReviewTest {
 
     private ModerationService service;
 
+    @Autowired
+    private DataSource dataSource;
+
     @BeforeEach
     void setUp() {
+        // 고정 대상 id 1의 검토 건수를 검증하므로 다른 테스트가 남긴 검토를 지운다. 테스트 트랜잭션과 함께 롤백된다.
+        DatabaseCleaner.clean(dataSource);
         service = new ModerationService(null, null, reviews, events, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

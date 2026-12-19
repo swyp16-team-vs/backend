@@ -3,6 +3,7 @@ package com.swyp.vs.poll.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.swyp.vs.DatabaseCleaner;
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.ErrorCode;
@@ -31,6 +32,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,8 +60,13 @@ class PollBrowseServiceTest {
     @Autowired
     private FakeVotes votes;
 
+    @Autowired
+    private DataSource dataSource;
+
     @BeforeEach
     void 투표_기록을_비운다() {
+        // 전체 목록과 전체 건수를 검증하므로 다른 테스트가 남긴 사연을 지운다. 테스트 트랜잭션과 함께 롤백된다.
+        DatabaseCleaner.clean(dataSource);
         votes.clear();
     }
 

@@ -3,6 +3,7 @@ package com.swyp.vs.auth.service;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.swyp.vs.DatabaseCleaner;
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.auth.dto.request.KakaoSignupRequest;
 import com.swyp.vs.auth.exception.AuthErrorCode;
@@ -20,13 +21,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.TaskScheduler;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -36,7 +37,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 // 탈퇴 과정에서 중간 실패 시 전체 롤백이 되는가.. 등등을 검사
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = "auth.kakao.withdrawal-digest-secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class WithdrawalMysqlTest {
 
     @Autowired
@@ -72,8 +72,12 @@ class WithdrawalMysqlTest {
     @MockitoBean
     KakaoDisconnectClient kakao;
 
-    @MockitoBean
-    TaskScheduler taskScheduler;
+    // 고정 id와 전역 집계를 검증하므로 빈 DB에서 시작하고, 다음 클래스에 고정 id를 남기지 않는다.
+    @BeforeEach
+    @AfterEach
+    void cleanDatabase() {
+        DatabaseCleaner.clean(db);
+    }
 
     /**
      * Flyway가 생성한 테이블과 V10의 가입 기본값을 사용한다.
