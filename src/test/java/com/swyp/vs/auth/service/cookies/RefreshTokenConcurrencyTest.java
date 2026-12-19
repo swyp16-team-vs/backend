@@ -2,6 +2,7 @@ package com.swyp.vs.auth.service.cookies;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.swyp.vs.DatabaseCleaner;
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.member.MemberQuery;
 import java.time.Instant;
@@ -10,18 +11,17 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class RefreshTokenConcurrencyTest {
 
     @Autowired
@@ -38,8 +38,16 @@ class RefreshTokenConcurrencyTest {
 
     private long memberId;
 
+    @AfterEach
+    void tearDown() {
+        // 다음 클래스에 고정 id를 남기지 않는다.
+        DatabaseCleaner.clean(db);
+    }
+
     @BeforeEach
     void setUp() {
+        // 고정 기기 id와 카카오 계정을 쓰므로 빈 DB에서 시작한다.
+        DatabaseCleaner.clean(db);
 
         db.update("""
                 INSERT INTO device (

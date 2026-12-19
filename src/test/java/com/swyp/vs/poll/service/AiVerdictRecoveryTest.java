@@ -7,6 +7,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.swyp.vs.DatabaseCleaner;
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.ai.AiCallException;
 import com.swyp.vs.ai.AiTextClient;
@@ -27,6 +28,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -63,6 +65,12 @@ class AiVerdictRecoveryTest {
     private AiTextClient client;
 
     private Long pollId;
+
+    @BeforeEach
+    void cleanDatabase() {
+        // 재처리는 멈춘 판결 전체를 조회하므로 다른 테스트가 남긴 판결이 섞이지 않게 한다.
+        DatabaseCleaner.clean(jdbc);
+    }
 
     @AfterEach
     void deletePoll() {
