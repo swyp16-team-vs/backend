@@ -25,14 +25,13 @@ class WithdrawalRestartRecoveryTest {
      * 사용자 재요청 없이 회원 삭제까지 완료하는지 확인하는 테스트
      */
     @Test
-    void 앱을_재기동하면_스케줄러가_기존_미완료_탈퇴를_자동으로_완료한다()
-        throws InterruptedException {
+    void 앱을_재기동하면_스케줄러가_기존_미완료_탈퇴를_자동으로_완료한다() throws InterruptedException {
         try (var mysql = new MySQLContainer(DockerImageName.parse("mysql:8.4"))) {
             mysql.start();
 
             // 앱의 커넥션 풀과 독립적이므로 두 앱이 모두 내려간 동안에도 조회할 수 있다.
-            var db = new JdbcTemplate(new DriverManagerDataSource(
-                mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword()));
+            var db = new JdbcTemplate(
+                    new DriverManagerDataSource(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword()));
 
             long memberId;
             long guardId;
@@ -43,13 +42,10 @@ class WithdrawalRestartRecoveryTest {
                 var withdrawals = first.getBean(WithdrawalService.class);
 
                 // 웹훅의 DB 접수 단계만 실행한다. 즉시 정리 작업은 제출하지 않는다.
-                assertThat(withdrawals.acceptKakaoUnlink("123", Instant.now()))
-                    .contains(memberId);
+                assertThat(withdrawals.acceptKakaoUnlink("123", Instant.now())).contains(memberId);
 
-                guardId = db.queryForObject(
-                    "SELECT id FROM withdrawal_guard WHERE member_id = ?",
-                    Long.class,
-                    memberId);
+                guardId =
+                        db.queryForObject("SELECT id FROM withdrawal_guard WHERE member_id = ?", Long.class, memberId);
             }
 
             // 2. 첫 번째 앱이 종료된 뒤에도 접수 기록과 회원이 실제 DB에 남아 있다.
@@ -62,41 +58,38 @@ class WithdrawalRestartRecoveryTest {
                       AND g.requested_at IS NOT NULL
                       AND g.unlinked_at IS NOT NULL
                       AND g.completed_at IS NULL
-                    """, Integer.class, guardId, memberId))
-                .isOne();
+                    """, Integer.class, guardId, memberId)).isOne();
 
             // 3. 같은 DB로 새 앱을 시작한다. 여기서부터 테스트는 DB 조회만 한다.
             try (var second = startApp(mysql, true)) {
                 long deadline = System.nanoTime() + Duration.ofMinutes(2).toNanos();
 
-                while (!isCompleted(db, guardId, memberId)
-                    && System.nanoTime() < deadline) {
+                while (!isCompleted(db, guardId, memberId) && System.nanoTime() < deadline) {
                     Thread.sleep(1000);
                 }
 
                 assertThat(isCompleted(db, guardId, memberId))
-                    .as("재기동 후 기존 탈퇴 기록 %d 완료 및 회원 %d 삭제", guardId, memberId)
-                    .isTrue();
+                        .as("재기동 후 기존 탈퇴 기록 %d 완료 및 회원 %d 삭제", guardId, memberId)
+                        .isTrue();
             }
         }
     }
 
-    private ConfigurableApplicationContext startApp(
-        MySQLContainer mysql, boolean schedulingEnabled) {
+    private ConfigurableApplicationContext startApp(MySQLContainer mysql, boolean schedulingEnabled) {
         var app = new SpringApplicationBuilder(VsApplication.class);
 
         if (!schedulingEnabled) {
             // 첫 번째 앱에만 적용한다. 두 번째 앱은 운영 코드의 TaskScheduler를 쓴다.
-            app.initializers(context -> context.getBeanFactory()
-                .registerSingleton("taskScheduler", mock(TaskScheduler.class)));
+            app.initializers(
+                    context -> context.getBeanFactory().registerSingleton("taskScheduler", mock(TaskScheduler.class)));
         }
 
         return app.run(
-            "--server.port=0",
-            "--spring.docker.compose.enabled=false",
-            "--spring.datasource.url=" + mysql.getJdbcUrl(),
-            "--spring.datasource.username=" + mysql.getUsername(),
-            "--spring.datasource.password=" + mysql.getPassword());
+                "--server.port=0",
+                "--spring.docker.compose.enabled=false",
+                "--spring.datasource.url=" + mysql.getJdbcUrl(),
+                "--spring.datasource.username=" + mysql.getUsername(),
+                "--spring.datasource.password=" + mysql.getPassword());
     }
 
     private long registerMember(ConfigurableApplicationContext app, JdbcTemplate db) {
@@ -107,15 +100,15 @@ class WithdrawalRestartRecoveryTest {
 
         var members = app.getBean(MemberQuery.class);
         return members.registerKakaoMember(
-                "123",
-                1L,
-                Map.of(
-                    MemberQuery.AgreementType.MINIMUM_AGE, "v1",
-                    MemberQuery.AgreementType.TERMS, "v1",
-                    MemberQuery.AgreementType.PRIVACY, "v1"),
-                Instant.now(),
-                true)
-            .id();
+                        "123",
+                        1L,
+                        Map.of(
+                                MemberQuery.AgreementType.MINIMUM_AGE, "v1",
+                                MemberQuery.AgreementType.TERMS, "v1",
+                                MemberQuery.AgreementType.PRIVACY, "v1"),
+                        Instant.now(),
+                        true)
+                .id();
     }
 
     private boolean isCompleted(JdbcTemplate db, long guardId, long memberId) {

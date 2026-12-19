@@ -1,15 +1,23 @@
 package com.swyp.vs.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 
+import com.swyp.vs.auth.config.KakaoAuthProperties;
 import com.swyp.vs.auth.domain.WithdrawalGuard;
 import com.swyp.vs.auth.repository.OauthLoginAttemptRepository;
 import com.swyp.vs.auth.repository.RefreshTokenRepository;
 import com.swyp.vs.auth.repository.WithdrawalGuardRepository;
 import com.swyp.vs.auth.service.oauth.KakaoDisconnectClient;
 import com.swyp.vs.member.MemberQuery;
+import java.net.SocketTimeoutException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,21 +29,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
-
-import com.swyp.vs.auth.config.KakaoAuthProperties;
-import java.net.SocketTimeoutException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -203,8 +202,7 @@ class WithdrawalTest {
     void 카카오_호출_실패_전에_웹훅이_회원을_삭제했으면_탈퇴_처리를_정상_종료한다() {
         // 첫 조회는 직접 탈퇴의 작업 예약 시점, 두 번째는 호출 실패 후 재확인 시점이다.
         when(members.lockForSessionChange(1L)).thenReturn(true, false);
-        doThrow(new IllegalStateException("카카오 연결 해제 응답 타임아웃"))
-            .when(kakao).unlink("123");
+        doThrow(new IllegalStateException("카카오 연결 해제 응답 타임아웃")).when(kakao).unlink("123");
 
         assertDoesNotThrow(() -> processor.process(1L));
 
@@ -457,16 +455,15 @@ class WithdrawalTest {
         form.add("target_id", "123");
 
         server.expect(requestTo(unlinkUrl))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(content().formData(form))
-            .andRespond(withException(new SocketTimeoutException("Read timed out")));
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().formData(form))
+                .andRespond(withException(new SocketTimeoutException("Read timed out")));
 
         server.expect(requestTo(unlinkUrl))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(content().formData(form))
-            .andRespond(withBadRequest()
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("""
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().formData(form))
+                .andRespond(
+                        withBadRequest().contentType(MediaType.APPLICATION_JSON).body("""
                             {"code":-101,"msg":"NotRegisteredUserException"}
                             """));
 
