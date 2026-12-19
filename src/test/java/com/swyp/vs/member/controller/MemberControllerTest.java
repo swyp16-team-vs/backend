@@ -25,6 +25,7 @@ import com.swyp.vs.member.dto.response.MyPollCountResponse;
 import com.swyp.vs.member.exception.MemberErrorCode;
 import com.swyp.vs.member.service.MemberService;
 import com.swyp.vs.member.service.NicknameService;
+import com.swyp.vs.reward.AttendanceRecorder;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -83,7 +84,8 @@ class MemberControllerTest {
                 Duration.ofDays(14),
                 new AuthProperties.AgreementVersions("v1", "v1", "v1"));
 
-        var resolver = new LoginUserArgumentResolver(accessTokens, members, withdrawals, properties);
+        var resolver = new LoginUserArgumentResolver(
+                accessTokens, members, withdrawals, properties, org.mockito.Mockito.mock(AttendanceRecorder.class));
 
         mockMvc = MockMvcBuilders.standaloneSetup(new MemberController(nicknameService, memberService))
                 .setCustomArgumentResolvers(resolver)

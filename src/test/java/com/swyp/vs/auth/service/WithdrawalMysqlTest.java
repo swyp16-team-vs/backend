@@ -128,7 +128,8 @@ class WithdrawalMysqlTest {
                         MemberQuery.AgreementType.TERMS, "v1",
                         MemberQuery.AgreementType.PRIVACY, "v1"),
                 now,
-                !service.bonusRestricted(subject, now));
+                !service.bonusRestricted(subject, now),
+                1);
     }
 
     /**
@@ -748,10 +749,12 @@ class WithdrawalMysqlTest {
         when(kakaoLogin.exchangeCodeForSubject("before-unlink")).thenReturn(subject);
         when(kakaoLogin.exchangeCodeForSubject("after-unlink")).thenReturn(subject);
 
-        var request = new KakaoSignupRequest(List.of(
-                new KakaoSignupRequest.Agreement("MINIMUM_AGE", "v1", true),
-                new KakaoSignupRequest.Agreement("TERMS", "v1", true),
-                new KakaoSignupRequest.Agreement("PRIVACY", "v1", true)));
+        var request = new KakaoSignupRequest(
+                List.of(
+                        new KakaoSignupRequest.Agreement("MINIMUM_AGE", "v1", true),
+                        new KakaoSignupRequest.Agreement("TERMS", "v1", true),
+                        new KakaoSignupRequest.Agreement("PRIVACY", "v1", true)),
+                null);
 
         // 가입 화면에서 연결을 해제한 상황
         String oldToken = issueSignupToken(visitorId, "before-unlink");

@@ -107,7 +107,8 @@ class WithdrawalRestartRecoveryTest {
                                 MemberQuery.AgreementType.TERMS, "v1",
                                 MemberQuery.AgreementType.PRIVACY, "v1"),
                         Instant.now(),
-                        true)
+                        true,
+                        1)
                 .id();
     }
 

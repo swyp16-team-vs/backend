@@ -53,6 +53,13 @@ auth:
     withdrawal-digest-secret: "${KAKAO_WITHDRAWAL_DIGEST_SECRET:}"
     unlink-inbox-type: "${KAKAO_UNLINK_INBOX_TYPE:mysql}"
 
+reward:
+  points:
+    attendance:
+      daily: 2
+      first: 30
+      streak7: 15
+
 openai:
   api-key: "${OPENAI_API_KEY:}"
   model: "${OPENAI_MODEL:}"

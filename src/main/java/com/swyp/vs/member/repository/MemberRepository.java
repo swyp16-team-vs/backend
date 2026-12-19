@@ -60,4 +60,22 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
                   AND visibility = 'PUBLIC'
                 """, nativeQuery = true)
     int countPublicPollsByAuthorId(@Param("memberId") long memberId);
+
+    @Query(value = """
+                SELECT l.level_number FROM `member` m JOIN `level` l ON l.id = m.level_id
+                WHERE m.id = :memberId
+                """, nativeQuery = true)
+    Optional<Integer> findLevelNumber(@Param("memberId") long memberId);
+
+    // 현재 레벨보다 높을 때만 바꾼다. 조건을 UPDATE 안에서 검사해 동시 적립에도 레벨이 내려가지 않는다.
+    @Modifying
+    @Query(value = """
+                UPDATE `member` m
+                    JOIN `level` cur ON cur.id = m.level_id
+                    JOIN `level` target ON target.id = :levelId
+                SET m.level_id = target.id, m.updated_at = :now
+                WHERE m.id = :memberId
+                  AND cur.level_number < target.level_number
+                """, nativeQuery = true)
+    int promoteLevel(@Param("memberId") long memberId, @Param("levelId") long levelId, @Param("now") Instant now);
 }
