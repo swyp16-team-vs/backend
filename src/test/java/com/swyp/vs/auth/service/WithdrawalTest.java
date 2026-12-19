@@ -1,15 +1,23 @@
 package com.swyp.vs.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 
+import com.swyp.vs.auth.config.KakaoAuthProperties;
 import com.swyp.vs.auth.domain.WithdrawalGuard;
 import com.swyp.vs.auth.repository.OauthLoginAttemptRepository;
 import com.swyp.vs.auth.repository.RefreshTokenRepository;
 import com.swyp.vs.auth.repository.WithdrawalGuardRepository;
 import com.swyp.vs.auth.service.oauth.KakaoDisconnectClient;
 import com.swyp.vs.member.MemberQuery;
+import java.net.SocketTimeoutException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,11 +29,17 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
 
 class WithdrawalTest {
-
     final MemberQuery members = mock(MemberQuery.class);
 
     final WithdrawalGuardRepository guards = mock(WithdrawalGuardRepository.class);
@@ -101,7 +115,7 @@ class WithdrawalTest {
     }
 
     /**
-     * 가입 대기 중 웹훅은 가입 토큰만 무효화한다.
+     * 가입 대기 중 웹훅은 가입 토큰만 무효화한다. kakao_signup 토큰
      * 회원 세션과 탈퇴 기록에는 접근하지 않는지 확인한다.
      */
     @Test
@@ -178,6 +192,23 @@ class WithdrawalTest {
         verify(members).deleteWithdrawnMember(1, now.plusSeconds(60));
 
         assertThat(guard.getExpiresAt()).isEqualTo(now.plusSeconds(60).plus(Duration.ofDays(30)));
+    }
+
+    /**
+     * 멤버 탈퇴 요청으로 카카오 호출 하는 과정에서 웹훅이 도착하여 회원을 삭제
+     * 그렇다면 멤버 탈퇴 요청에 대한 응답은 202가 아닌 204가 나와야한다.
+     */
+    @Test
+    void 카카오_호출_실패_전에_웹훅이_회원을_삭제했으면_탈퇴_처리를_정상_종료한다() {
+        // 첫 조회는 직접 탈퇴의 작업 예약 시점, 두 번째는 호출 실패 후 재확인 시점이다.
+        when(members.lockForSessionChange(1L)).thenReturn(true, false);
+        doThrow(new IllegalStateException("카카오 연결 해제 응답 타임아웃")).when(kakao).unlink("123");
+
+        assertDoesNotThrow(() -> processor.process(1L));
+
+        verify(kakao).unlink("123");
+        verify(members, times(2)).lockForSessionChange(1L);
+        verify(members, never()).deleteWithdrawnMember(eq(1L), any());
     }
 
     /**
@@ -403,6 +434,62 @@ class WithdrawalTest {
         assertThat(guard.getNextRetryAt()).isNull();
 
         assertThat(guard.getExpiresAt()).isEqualTo(retryAt.plus(Duration.ofDays(30)));
+    }
+
+    /**
+     *
+     */
+    @Test
+    void 연결_해제_응답이_유실된_뒤_재시도에서_마이너스101을_받으면_탈퇴를_완료한다() {
+        var properties = mock(KakaoAuthProperties.class);
+        when(properties.primaryAdminKey()).thenReturn("test-admin-key");
+
+        var client = new KakaoDisconnectClient(properties);
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        ReflectionTestUtils.setField(client, "client", builder.build());
+
+        String unlinkUrl = "https://kapi.kakao.com/v1/user/unlink";
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("target_id_type", "user_id");
+        form.add("target_id", "123");
+
+        server.expect(requestTo(unlinkUrl))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().formData(form))
+                .andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+        server.expect(requestTo(unlinkUrl))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().formData(form))
+                .andRespond(
+                        withBadRequest().contentType(MediaType.APPLICATION_JSON).body("""
+                            {"code":-101,"msg":"NotRegisteredUserException"}
+                            """));
+
+        var transaction = new TransactionTemplate(mock(PlatformTransactionManager.class));
+        var first = new WithdrawalProcessor(members, guards, attempts, client, clock, transaction);
+
+        assertThrows(ResourceAccessException.class, () -> first.process(1L));
+
+        Instant retryAt = now.plusSeconds(60);
+        assertThat(guard.getUnlinkedAt()).isNull();
+        assertThat(guard.getCompletedAt()).isNull();
+        assertThat(guard.getNextRetryAt()).isEqualTo(retryAt);
+        verify(members, never()).deleteWithdrawnMember(eq(1L), any());
+
+        var retryClock = Clock.fixed(retryAt, ZoneOffset.UTC);
+        var later = new WithdrawalProcessor(members, guards, attempts, client, retryClock, transaction);
+        when(guards.pending(retryAt, PageRequest.of(0, 100))).thenReturn(List.of(1L));
+
+        later.retry();
+
+        server.verify();
+        verify(members, times(1)).deleteWithdrawnMember(eq(1L), any());
+        assertThat(guard.getUnlinkedAt()).isEqualTo(retryAt);
+        assertThat(guard.getCompletedAt()).isEqualTo(retryAt);
+        assertThat(guard.getMemberId()).isNull();
+        assertThat(guard.getNextRetryAt()).isNull();
     }
     /**
      * 여러 회원의 탈퇴를 재처리할 때 한 회원의 처리에 실패해도
