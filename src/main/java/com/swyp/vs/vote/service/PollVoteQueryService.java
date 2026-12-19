@@ -16,13 +16,18 @@ public class PollVoteQueryService implements PollVoteReader {
     @Override
     public Map<Long, VoteTally> tally(Collection<Long> pollIds) {
         if (pollIds.isEmpty()) return Map.of();
+
         return db.sql("""
-                SELECT poll_id, COUNT(*), SUM(decision_value > 5), SUM(decision_value < 5)
-                FROM vote WHERE poll_id IN (:ids) GROUP BY poll_id
-                """).param("ids", pollIds).query(rs -> {
-            Map<Long, VoteTally> counts = new HashMap<>();
-            while (rs.next()) counts.put(rs.getLong(1), new VoteTally(rs.getLong(2), rs.getLong(3), rs.getLong(4)));
-            return counts;
+            SELECT poll_id, COUNT(*) AS total_votes, SUM(decision_value) AS score_sum
+            FROM vote
+            WHERE poll_id IN (:ids)
+            GROUP BY poll_id
+            """).param("ids", pollIds).query(rs -> {
+            Map<Long, VoteTally> tallies = new HashMap<>();
+            while (rs.next()) {
+                tallies.put(rs.getLong("poll_id"), new VoteTally(rs.getLong("total_votes"), rs.getLong("score_sum")));
+            }
+            return tallies;
         });
     }
 

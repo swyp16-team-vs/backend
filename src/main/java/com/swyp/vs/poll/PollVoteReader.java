@@ -8,6 +8,7 @@ import java.util.Set;
 public interface PollVoteReader {
 
     /** 투표가 없는 사연은 결과에 없을 수 있다. */
+    // tally가 가져오는 값: id, a편 사람수, b편 사람수 -> 백분율 -> 카드 응답으로 감.
     Map<Long, VoteTally> tally(Collection<Long> pollIds);
 
     Set<Long> findVotedPollIds(Viewer viewer);
