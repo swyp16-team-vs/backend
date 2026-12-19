@@ -381,6 +381,11 @@ com.swyp.vs
 | E2E | 핵심 시나리오만 `@SpringBootTest` (소셜 로그인, 외부 AI 제외) |
 
 - DB가 필요한 테스트는 Testcontainers MySQL 8.4 (H2 사용 안 함)
+- 모든 테스트가 `TestcontainersConfiguration`의 MySQL 컨테이너 하나와 DB를 공유한다
+  - 테스트가 만든 데이터는 직접 지우거나 `@Transactional` 롤백으로 정리해 다른 테스트에 남기지 않는다
+  - 고정 id를 넣거나 테이블 전체 건수, 전체 목록을 검증하면 `@BeforeEach`에서 `DatabaseCleaner.clean`을 호출한다. 시드 테이블(`level`, `nickname_word`)은 지우지 않는다
+  - 새 DB를 얻으려고 `@DirtiesContext`를 쓰지 않는다
+  - 테스트에서는 스케줄링이 꺼져 있다(`vs.scheduling.enabled=false`). 스케줄 메서드는 테스트에서 직접 호출한다
 - Mock 빈은 `@MockitoBean`
 - 메서드명은 한글 + `ReplaceUnderscores`
 - 시간은 `Clock` 주입
