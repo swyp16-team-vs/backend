@@ -15,7 +15,8 @@ public interface MemberQuery {
             long deviceId,
             Map<AgreementType, String> versions,
             Instant now,
-            boolean firstBonusEligible);
+            boolean firstBonusEligible,
+            int imgProfile);
 
     enum AgreementType {
         MINIMUM_AGE,

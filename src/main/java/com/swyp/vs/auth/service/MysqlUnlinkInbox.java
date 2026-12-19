@@ -3,12 +3,7 @@ package com.swyp.vs.auth.service;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -42,38 +37,27 @@ public class MysqlUnlinkInbox implements UnlinkInbox {
     }
 
     /**
-     * 검증된 카카오 연결 해제 요청을 접수한다.
-     *
-     * 카카오 응답 제한을 고려하여 DB 접수 결과를
-     * 최대 2초 동안 기다린다.
-     * 제한 시간을 초과해도 진행 중인 작업은 취소하지 않는다.
+     * 검증된 카카오 연결 해제 요청을 DB에 접수하고,
+     * 커밋 후 대상 회원이 있으면 정리 작업을 비동기로 제출한다.
+     * DB 접수 실패는 호출자에게 전파하고,
+     * 정리 작업 제출이 거부되면 경고를 기록해 기존 스케줄러가 재처리하도록 한다.
      */
     @Override
     public void receive(String subject) {
 
         Instant received = clock.instant();
+        // DB 접수하기
+        var memberId = withdrawals.acceptKakaoUnlink(subject, received);
 
-        var accepted = new CompletableFuture<Void>();
-
-        workers.execute(() -> accept(subject, received, accepted));
-
-        try {
-            accepted.get(ACCEPT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-
-        } catch (TimeoutException e) {
-
-            log.error("AUTH_KAKAO_UNLINK_ACCEPT_TIMEOUT");
-
-        } catch (InterruptedException e) {
-
-            Thread.currentThread().interrupt();
-
-            log.error("AUTH_KAKAO_UNLINK_ACCEPT_INTERRUPTED");
-
-        } catch (ExecutionException e) {
-
-            throw new IllegalStateException("카카오 연결 해제 DB 접수 실패", e.getCause());
-        }
+        // 회원 데이터 정리하기
+        memberId.ifPresent(id -> {
+            try {
+                workers.execute(() -> finishSafely(id));
+            } catch (RejectedExecutionException e) {
+                // DB 접수 완료 후 회원 정리 작업 제출이 거부됐을 때
+                log.warn("AUTH_KAKAO_UNLINK_CLEANUP_SUBMISSION_REJECTED");
+            }
+        });
     }
 
     /**

@@ -27,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberService implements MemberQuery {
 
     private static final int DEFAULT_LEVEL_NUMBER = 1;
-    private static final int DEFAULT_PROFILE_IMAGE_ID = 1;
     private final MemberRepository members;
     private final ConsentRepository consents;
     private final LevelRepository levels;
@@ -54,14 +53,15 @@ public class MemberService implements MemberQuery {
             long deviceId,
             Map<AgreementType, String> versions,
             Instant now,
-            boolean firstBonusEligible) {
+            boolean firstBonusEligible,
+            int imgProfile) {
 
         var level = levels.findByLevelNumber(DEFAULT_LEVEL_NUMBER)
                 .orElseThrow(() -> new IllegalStateException("가입 기본 레벨이 없습니다."));
 
         String nickname = nicknameGenerator.generateAvailable();
 
-        Member member = new Member(subject, nickname, deviceId, level.getId(), DEFAULT_PROFILE_IMAGE_ID);
+        Member member = new Member(subject, nickname, deviceId, level.getId(), imgProfile);
 
         // 30 이내에 재가입한 회원의 첫 행동 보너스를 제한
         if (!firstBonusEligible) {

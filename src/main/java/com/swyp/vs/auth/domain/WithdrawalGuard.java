@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -84,13 +85,8 @@ public class WithdrawalGuard {
 
         retryCount++;
 
-        nextRetryAt = now.plusSeconds(
-                switch (retryCount) {
-                    case 1 -> 60;
-                    case 2 -> 300;
-                    case 3 -> 900;
-                    default -> 3600;
-                });
+        int index = Math.min(retryCount, RETRY_DELAYS.size()) - 1;
+        nextRetryAt = now.plus(RETRY_DELAYS.get(index));
     }
 
     // 회원 데이터 정리가 끝난 시각을 기록하고 회원 ID 연결을 끊는다.
@@ -106,4 +102,7 @@ public class WithdrawalGuard {
         nextRetryAt = null;
         memberId = null;
     }
+
+    private static final List<Duration> RETRY_DELAYS =
+            List.of(Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(15), Duration.ofHours(1));
 }

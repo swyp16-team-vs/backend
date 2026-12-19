@@ -10,8 +10,8 @@ import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.CreatedDate;
 
+/** 포인트 원장 한 줄. 기존 행은 고치지 않고, 회수도 마이너스 행으로 남긴다. */
 @Getter
 @Entity
 @Table(name = "point")
@@ -37,16 +37,15 @@ public class Point {
     @Column(name = "delta", nullable = false)
     private int delta;
 
-    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public Point(Long memberId, Long pollId, Long sourceEventId, String actionType, int delta) {
+    public Point(Long memberId, Long pollId, long sourceEventId, PointAction action, int delta, Instant now) {
         this.memberId = memberId;
         this.pollId = pollId;
         this.sourceEventId = sourceEventId;
-        this.actionType = actionType;
+        this.actionType = action.name();
         this.delta = delta;
-        this.createdAt = Instant.now();
+        this.createdAt = now;
     }
 }

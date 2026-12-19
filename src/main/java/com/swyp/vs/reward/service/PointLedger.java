@@ -1,0 +1,39 @@
+package com.swyp.vs.reward.service;
+
+import com.swyp.vs.reward.PointsAccruedEvent;
+import com.swyp.vs.reward.domain.Point;
+import com.swyp.vs.reward.domain.PointAction;
+import com.swyp.vs.reward.repository.PointRepository;
+import java.time.Instant;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 포인트 적립의 단일 통로. 호출하는 쪽의 트랜잭션에 참여한다. */
+@Component
+@RequiredArgsConstructor
+public class PointLedger {
+
+    private final PointRepository points;
+    private final ApplicationEventPublisher events;
+
+    public record Entry(PointAction action, int delta) {}
+
+    /**
+     * 한 근거 이벤트에서 나온 적립을 저장하고 누적 포인트 이벤트를 한 번 발행한다.
+     * 같은 (근거 이벤트, 사유)는 UNIQUE(uk_point_source)로 한 번만 저장된다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void grant(long memberId, Long pollId, long sourceEventId, List<Entry> entries, Instant now) {
+        if (entries.isEmpty()) {
+            return;
+        }
+        for (Entry entry : entries) {
+            points.save(new Point(memberId, pollId, sourceEventId, entry.action(), entry.delta(), now));
+        }
+        events.publishEvent(new PointsAccruedEvent(memberId, points.sumDeltaByMemberId(memberId)));
+    }
+}
