@@ -88,18 +88,24 @@ public class WithdrawalProcessor {
             finish(id);
 
         } catch (RuntimeException e) {
-
-            // 현재 작업의 처리 기한이 유지되고 있을 때만 실패 기록을 갱신한다.
-            transaction.executeWithoutResult(status -> {
+            boolean completed = Boolean.TRUE.equals(transaction.execute(status -> {
                 var guard = lock(id);
 
-                if (guard != null && job.lease().equals(guard.getNextRetryAt())) {
+                if (guard == null) {
+                    // 다른 처리자가 이미 회원 삭제를 커밋했다. -> 204 반환
+                    return true;
+                }
 
+                //회원이 남아있는 경우 -> 재시도를 예약
+                if (job.lease().equals(guard.getNextRetryAt())) {
                     guard.failed(clock.instant());
                 }
-            });
+                return false;
+            }));
 
-            throw e;
+            if (!completed) {
+                throw e;
+            }
         }
     }
 

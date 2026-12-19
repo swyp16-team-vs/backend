@@ -23,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 class WithdrawalTest {
     final MemberQuery members = mock(MemberQuery.class);
@@ -177,6 +178,24 @@ class WithdrawalTest {
         verify(members).deleteWithdrawnMember(1, now.plusSeconds(60));
 
         assertThat(guard.getExpiresAt()).isEqualTo(now.plusSeconds(60).plus(Duration.ofDays(30)));
+    }
+
+    /**
+     * 멤버 탈퇴 요청으로 카카오 호출 하는 과정에서 웹훅이 도착하여 회원을 삭제
+     * 그렇다면 멤버 탈퇴 요청에 대한 응답은 202가 아닌 204가 나와야한다.
+     */
+    @Test
+    void 카카오_호출_실패_전에_웹훅이_회원을_삭제했으면_탈퇴_처리를_정상_종료한다() {
+        // 첫 조회는 직접 탈퇴의 작업 예약 시점, 두 번째는 호출 실패 후 재확인 시점이다.
+        when(members.lockForSessionChange(1L)).thenReturn(true, false);
+        doThrow(new IllegalStateException("카카오 연결 해제 응답 타임아웃"))
+            .when(kakao).unlink("123");
+
+        assertDoesNotThrow(() -> processor.process(1L));
+
+        verify(kakao).unlink("123");
+        verify(members, times(2)).lockForSessionChange(1L);
+        verify(members, never()).deleteWithdrawnMember(eq(1L), any());
     }
 
     /**
