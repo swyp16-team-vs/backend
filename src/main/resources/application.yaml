@@ -75,6 +75,11 @@ reward:
       streak: 5
       streak-count: 5
       streak-gap: PT30M
+    author:
+      share-inflow: 2
+      share-inflow-cap: 10
+      poll-votes: 10
+      poll-votes-threshold: 10
   badges:
     votes: 100
     veteran-votes: 500
@@ -87,6 +92,21 @@ reward:
     dawn-end-hour: 5
     popular-poll-votes: 30
     polls: 5
+    majority-votes: 10
+    minority-votes: 5
+    tie-votes: 3
+    ai-agree-votes: 10
+    ai-disagree-votes: 10
+    share-inflow-votes: 10
+
+vote:
+  finalization:
+    min-votes: 10
+    grace: PT1M
+    batch-size: 100
+    delay: PT1M
+  first-vote-link:
+    window: PT30M
 
 openai:
   api-key: "${OPENAI_API_KEY:}"

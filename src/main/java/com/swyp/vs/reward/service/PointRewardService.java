@@ -1,5 +1,6 @@
 package com.swyp.vs.reward.service;
 
+import com.swyp.vs.activity.ServerEventLog;
 import com.swyp.vs.reward.PointRewarder;
 import com.swyp.vs.reward.domain.PointAction;
 import com.swyp.vs.reward.repository.PointRepository;
@@ -28,6 +29,7 @@ public class PointRewardService implements PointRewarder {
     private final PointLedger ledger;
     private final PointRepository points;
     private final RewardProperties properties;
+    private final ServerEventLog serverEvents;
 
     @Override
     public int rewardPollCreated(
@@ -84,6 +86,37 @@ public class PointRewardService implements PointRewarder {
             entries.add(new Entry(PointAction.VOTE_STREAK_5, settings.streak()));
         }
         return ledger.grant(facts.memberId(), facts.pollId(), facts.sourceEventId(), entries, now);
+    }
+
+    @Override
+    public int rewardShareInflow(long authorId, long pollId, long sourceEventId, Instant now) {
+        var settings = properties.author();
+        if (points.countByPollIdAndActionType(pollId, PointAction.SHARE_INFLOW.name()) >= settings.shareInflowCap()) {
+            return 0;
+        }
+        return ledger.grant(
+                authorId,
+                pollId,
+                sourceEventId,
+                List.of(new Entry(PointAction.SHARE_INFLOW, settings.shareInflow())),
+                now);
+    }
+
+    @Override
+    public int rewardPollVotes(long authorId, long pollId, long totalVotes, Instant now) {
+        var settings = properties.author();
+        if (totalVotes < settings.pollVotesThreshold()) {
+            return 0;
+        }
+        return serverEvents
+                .recordPollVotesReached(authorId, pollId, now)
+                .map(eventId -> ledger.grant(
+                        authorId,
+                        pollId,
+                        eventId,
+                        List.of(new Entry(PointAction.POLL_VOTES_10, settings.pollVotes())),
+                        now))
+                .orElse(0);
     }
 
     private static Instant startOfDay(Instant now) {

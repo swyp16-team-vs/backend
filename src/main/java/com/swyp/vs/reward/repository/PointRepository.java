@@ -20,6 +20,8 @@ public interface PointRepository extends Repository<Point, Long> {
 
     boolean existsByMemberIdAndActionType(long memberId, String actionType);
 
+    long countByPollIdAndActionType(long pollId, String actionType);
+
     long countByMemberIdAndActionTypeAndCreatedAtGreaterThanEqual(long memberId, String actionType, Instant from);
 
     /** 이 사연에 지급한 등록 포인트. 회수는 설정값이 아니라 실제 지급액으로 한다. */

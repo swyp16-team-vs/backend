@@ -24,4 +24,10 @@ public interface BadgeAwarder {
 
     /** 글쓴이 사연의 득표가 기준에 닿았는지 판정한다. 투표 트랜잭션 밖에서 부르며, 기준 이상일 때만 자체 트랜잭션을 연다. */
     void awardPopularAuthor(long authorId, long totalVotes);
+
+    /** 마감 결과 이벤트로 관점, AI 뱃지를 판정한다. 마감 결과를 기록한 트랜잭션에 참여한다. */
+    List<UnlockedBadge> awardForFinalization(long memberId, Instant now);
+
+    /** 공유자 링크의 유입 투표 수로 공유 메신저를 판정한다. 투표 트랜잭션 밖에서 부르며, 기준 이상일 때만 자체 트랜잭션을 연다. */
+    void awardShareMessenger(long sharerId);
 }

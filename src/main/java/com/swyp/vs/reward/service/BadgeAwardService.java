@@ -84,6 +84,31 @@ public class BadgeAwardService implements BadgeAwarder {
         });
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<UnlockedBadge> awardForFinalization(long memberId, Instant now) {
+        var stats = serverEvents.outcomeStats(memberId);
+        Set<BadgeCode> satisfied = EnumSet.noneOf(BadgeCode.class);
+        addIf(satisfied, stats.minority() >= thresholds.minorityVotes(), BadgeCode.MINORITY_5);
+        addIf(satisfied, stats.majority() >= thresholds.majorityVotes(), BadgeCode.MAJORITY_10);
+        addIf(satisfied, stats.tie() >= thresholds.tieVotes(), BadgeCode.BALANCE_3);
+        addIf(satisfied, stats.aiAgree() >= thresholds.aiAgreeVotes(), BadgeCode.AI_AGREE_10);
+        addIf(satisfied, stats.aiDisagree() >= thresholds.aiDisagreeVotes(), BadgeCode.AI_DISAGREE_10);
+        return granter.grant(memberId, satisfied, now);
+    }
+
+    @Override
+    public void awardShareMessenger(long sharerId) {
+        if (serverEvents.countShareInflow(sharerId) < thresholds.shareInflowVotes()) {
+            return;
+        }
+        transaction.executeWithoutResult(status -> {
+            if (!memberBadges.existsById(new MemberBadge.Id(sharerId, BadgeCode.SHARE_INFLOW_10.id()))) {
+                granter.grant(sharerId, EnumSet.of(BadgeCode.SHARE_INFLOW_10), clock.instant());
+            }
+        });
+    }
+
     private static void addIf(Set<BadgeCode> satisfied, boolean condition, BadgeCode code) {
         if (condition) {
             satisfied.add(code);

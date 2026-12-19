@@ -11,6 +11,7 @@ import com.swyp.vs.poll.PollQuery.ReasonOptionSummary;
 import com.swyp.vs.poll.PollQuery.VotePoll;
 import com.swyp.vs.poll.PollSummary;
 import com.swyp.vs.poll.ShareLinkQuery;
+import com.swyp.vs.poll.ShareLinkQuery.Attribution;
 import com.swyp.vs.vote.domain.OtherOpinion;
 import com.swyp.vs.vote.domain.Vote;
 import com.swyp.vs.vote.domain.VoteReasonOption;
@@ -22,6 +23,7 @@ import com.swyp.vs.vote.repository.VoteReasonOptionRepository;
 import com.swyp.vs.vote.repository.VoteRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -43,6 +45,7 @@ public class VoteSubmissionService {
     private final ModerationQuery moderation;
     private final MemberQuery members;
     private final VotePointAccrual pointAccrual;
+    private final AuthorRewardAccrual authorRewards;
     private final ApplicationEventPublisher events;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -57,9 +60,10 @@ public class VoteSubmissionService {
 
         // 포인트 순번과 첫 판결은 회원 단위로 세므로 같은 회원의 투표를 직렬화한다. 투표 INSERT의 FK 잠금보다 먼저, 사연 잠금보다 먼저 잡아
         // 회원 → 사연 순서를 지킨다. 투표 시각도 잠금 뒤에 정해져 순번과 시각 순서가 어긋나지 않는다.
-        if (memberId != null && !members.lockForSessionChange(memberId)) {
-            throw new IllegalStateException("회원이 없습니다.");
-        }
+        // 글쓴이 포인트도 이 트랜잭션에서 주므로 글쓴이 행도 함께 잠근다. 두 회원이 서로의 사연에 동시에 투표해도
+        // id 오름차순으로 잡아 교착이 나지 않는다. 작성자는 바뀌지 않아 사연 잠금 전에 읽어도 된다.
+        Long lockedAuthorId = lockMembers(
+                memberId, pollQuery.findBySlug(slug).map(PollSummary::authorId).orElse(null));
 
         var target = eligibility.lockEligible(slug, memberId, deviceId);
         VotePoll votePoll = target.poll();
@@ -69,10 +73,9 @@ public class VoteSubmissionService {
         List<ReasonOptionSummary> pollReasons = pollQuery.findReasonOptions(poll.id());
         var selection = selectionValidator.validate(poll.judgeType(), request, pollReasons);
 
-        Long shareLinkId = shareLinkQuery
-                .findAttribution(poll.id(), request.ref())
-                .map(ShareLinkQuery.Attribution::shareLinkId)
-                .orElse(null);
+        Attribution attribution =
+                shareLinkQuery.findAttribution(poll.id(), request.ref()).orElse(null);
+        Long shareLinkId = attribution == null ? null : attribution.shareLinkId();
 
         Vote vote = voteRepository.save(Vote.create(
                 memberId,
@@ -106,9 +109,26 @@ public class VoteSubmissionService {
         MyVoteResponse myVote = MyVoteResponse.from(selection.decisionValue(), selection.selectedReasons());
 
         VoteResultResponse result = voteResultReader.read(votePoll, pollReasons, myVote, now);
+        // 잠그지 못한 글쓴이(그 사이 탈퇴)에게는 주지 않는다.
+        Long authorId = Objects.equals(poll.authorId(), lockedAuthorId) ? lockedAuthorId : null;
+        authorRewards.accrue(vote, authorId, attribution, result.totalVotes());
         if (poll.authorId() != null) {
             events.publishEvent(new PollVoteCounted(poll.authorId(), result.totalVotes()));
         }
         return result;
+    }
+
+    /** 투표자와 글쓴이를 id 오름차순으로 잠그고, 잠근 글쓴이 id를 반환한다(없거나 투표자 본인이면 null). */
+    private Long lockMembers(Long voterId, Long authorId) {
+        Long author = Objects.equals(voterId, authorId) ? null : authorId;
+        boolean authorFirst = author != null && (voterId == null || author < voterId);
+        Long lockedAuthor = authorFirst && members.lockForSessionChange(author) ? author : null;
+        if (voterId != null && !members.lockForSessionChange(voterId)) {
+            throw new IllegalStateException("회원이 없습니다.");
+        }
+        if (author != null && !authorFirst && members.lockForSessionChange(author)) {
+            lockedAuthor = author;
+        }
+        return lockedAuthor;
     }
 }

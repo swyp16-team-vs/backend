@@ -2,6 +2,7 @@ package com.swyp.vs.auth.service;
 
 import static com.swyp.vs.auth.exception.AuthErrorCode.*;
 
+import com.swyp.vs.auth.FirstVoteCredit;
 import com.swyp.vs.auth.config.AuthProperties;
 import com.swyp.vs.auth.config.KakaoAuthProperties;
 import com.swyp.vs.auth.domain.OauthLoginAttempt;
@@ -11,7 +12,6 @@ import com.swyp.vs.auth.exception.AuthErrorCode;
 import com.swyp.vs.auth.repository.OauthLoginAttemptRepository;
 import com.swyp.vs.auth.service.cookies.RefreshTokenService;
 import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
-import com.swyp.vs.auth.service.oauth.FirstVoteCredit;
 import com.swyp.vs.auth.service.oauth.KakaoClient;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.member.MemberQuery;

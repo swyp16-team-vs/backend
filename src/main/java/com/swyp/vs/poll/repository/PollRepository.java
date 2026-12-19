@@ -12,6 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface PollRepository extends JpaRepository<Poll, Long> {
@@ -97,4 +98,15 @@ public interface PollRepository extends JpaRepository<Poll, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Poll p where p.slug = :slug")
     Optional<Poll> findBySlugForUpdate(String slug);
+
+    @Query("""
+            select p.id from Poll p
+            where p.finalizedAt is null and p.expiresAt <= :cutoff
+            order by p.expiresAt asc, p.id asc
+            """)
+    List<Long> findFinalizationCandidates(Instant cutoff, Limit limit);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update Poll p set p.finalizedAt = :now where p.id = :pollId and p.finalizedAt is null")
+    int markFinalized(long pollId, Instant now);
 }

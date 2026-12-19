@@ -1,8 +1,10 @@
 package com.swyp.vs.activity.repository;
 
 import com.swyp.vs.activity.domain.ServerEvent;
+import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -29,6 +31,50 @@ public interface ServerEventRepository extends JpaRepository<ServerEvent, Long> 
             @Param("eventType") String eventType,
             @Param("category") String category,
             @Param("dawnEndHour") int dawnEndHour);
+
+    boolean existsByIdempotencyKey(String idempotencyKey);
+
+    @Query("""
+            select e.voteId from ServerEvent e
+            where e.memberId = :memberId and e.eventType = :eventType
+            """)
+    Optional<Long> findVoteIdByMemberIdAndEventType(
+            @Param("memberId") long memberId, @Param("eventType") String eventType);
+
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            update ServerEvent e set e.memberId = :memberId
+            where e.voteId = :voteId and e.memberId is null and e.eventType in :eventTypes
+            """)
+    int assignMember(
+            @Param("voteId") long voteId,
+            @Param("memberId") long memberId,
+            @Param("eventTypes") Collection<String> eventTypes);
+
+    @Query(nativeQuery = true, value = """
+            SELECT COALESCE(SUM(e.event_type = 'FINALIZED_MAJORITY'), 0) AS majority,
+                   COALESCE(SUM(e.event_type = 'FINALIZED_MINORITY'), 0) AS minority,
+                   COALESCE(SUM(e.event_type = 'FINALIZED_TIE'), 0) AS tie,
+                   COALESCE(SUM(e.event_type = 'FINALIZED_AI_AGREE'), 0) AS aiAgree,
+                   COALESCE(SUM(e.event_type = 'FINALIZED_AI_DISAGREE'), 0) AS aiDisagree
+            FROM server_event e
+            WHERE e.member_id = :memberId
+              AND e.event_type IN ('FINALIZED_MAJORITY', 'FINALIZED_MINORITY', 'FINALIZED_TIE', 'FINALIZED_AI_AGREE', 'FINALIZED_AI_DISAGREE')
+            """)
+    OutcomeStatsRow outcomeStats(@Param("memberId") long memberId);
+
+    interface OutcomeStatsRow {
+
+        long getMajority();
+
+        long getMinority();
+
+        long getTie();
+
+        long getAiAgree();
+
+        long getAiDisagree();
+    }
 
     interface VoteStatsRow {
 
