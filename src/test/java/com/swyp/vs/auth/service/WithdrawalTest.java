@@ -25,7 +25,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 class WithdrawalTest {
-
     final MemberQuery members = mock(MemberQuery.class);
 
     final WithdrawalGuardRepository guards = mock(WithdrawalGuardRepository.class);
@@ -101,7 +100,7 @@ class WithdrawalTest {
     }
 
     /**
-     * 가입 대기 중 웹훅은 가입 토큰만 무효화한다.
+     * 가입 대기 중 웹훅은 가입 토큰만 무효화한다. kakao_signup 토큰
      * 회원 세션과 탈퇴 기록에는 접근하지 않는지 확인한다.
      */
     @Test

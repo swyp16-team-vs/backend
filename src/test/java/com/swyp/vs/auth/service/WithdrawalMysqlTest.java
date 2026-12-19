@@ -4,14 +4,21 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.swyp.vs.TestcontainersConfiguration;
+import com.swyp.vs.auth.dto.request.KakaoSignupRequest;
+import com.swyp.vs.auth.exception.AuthErrorCode;
 import com.swyp.vs.auth.service.cookies.RefreshTokenService;
+import com.swyp.vs.auth.service.oauth.KakaoClient;
 import com.swyp.vs.auth.service.oauth.KakaoDisconnectClient;
+import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.member.MemberQuery;
 import com.swyp.vs.member.repository.MemberRepository;
+import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +30,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
 // 삭제 정책에 따라 db 값들이 delete cascade, set null 이 되는지 검사
 // 탈퇴 과정에서 중간 실패 시 전체 롤백이 되는가.. 등등을 검사
@@ -51,6 +59,15 @@ class WithdrawalMysqlTest {
 
     @Autowired
     RefreshTokenService tokens;
+
+    @Autowired
+    KakaoAuthService auth;
+
+    @Autowired
+    UnlinkInbox inbox;
+
+    @MockitoBean
+    KakaoClient kakaoLogin;
 
     @MockitoBean
     KakaoDisconnectClient kakao;
@@ -712,5 +729,65 @@ class WithdrawalMysqlTest {
 
         // 웹훅으로 이미 해제가 확인됐으므로 복구 중에도 카카오 호출은 0회다.
         verifyNoInteractions(kakao);
+    }
+
+    /**
+     * 웹훅 접수 전에 발급받은 kakao_signup 토큰으로 접수 완료 후 가입을 요청하면
+     * AUTH_SIGNUP_SESSION_INVALID로 거부되고 회원과 리프레시 토큰이 생성되지 않는다.
+     * 이후 같은 카카오 계정으로 다시 인증해 발급받은 토큰으로는 가입에 성공한다.
+     */
+    @Test
+    void 웹훅_접수_전_가입토큰은_거부하고_같은_계정으로_재인증하면_가입된다() {
+        String subject = "723456789";
+        String visitorId = UUID.randomUUID().toString();
+
+        when(kakaoLogin.authorizationUri(anyString())).thenAnswer(invocation -> {
+            String state = invocation.getArgument(0, String.class);
+            return URI.create("https://example.test/oauth?state=" + state);
+        });
+        when(kakaoLogin.exchangeCodeForSubject("before-unlink")).thenReturn(subject);
+        when(kakaoLogin.exchangeCodeForSubject("after-unlink")).thenReturn(subject);
+
+        var request = new KakaoSignupRequest(List.of(
+                new KakaoSignupRequest.Agreement("MINIMUM_AGE", "v1", true),
+                new KakaoSignupRequest.Agreement("TERMS", "v1", true),
+                new KakaoSignupRequest.Agreement("PRIVACY", "v1", true)));
+
+        // 가입 화면에서 연결을 해제한 상황
+        String oldToken = issueSignupToken(visitorId, "before-unlink");
+        inbox.receive(subject);
+
+        Long sessionsBefore = db.queryForObject("select count(*) from refresh_token", Long.class);
+
+        assertThatThrownBy(() -> auth.signup(oldToken, visitorId, request))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_SIGNUP_SESSION_INVALID));
+
+        assertThat(memberQuery.findByKakaoSubject(subject)).isEmpty();
+        assertThat(db.queryForObject("select count(*) from refresh_token", Long.class))
+                .isEqualTo(sessionsBefore);
+
+        // 같은 방문자가 같은 카카오 계정으로 다시 인증한 상황
+        String newToken = issueSignupToken(visitorId, "after-unlink");
+        assertThat(newToken).isNotEqualTo(oldToken);
+
+        var signup = auth.signup(newToken, visitorId, request);
+
+        assertThat(signup.refreshToken()).isNotBlank();
+        long memberId = memberQuery.findByKakaoSubject(subject).orElseThrow().id();
+        assertThat(db.queryForObject("select count(*) from refresh_token where member_id = ?", Long.class, memberId))
+                .isOne();
+    }
+
+    private String issueSignupToken(String visitorId, String authorizationCode) {
+        URI location = auth.start("/", null, visitorId);
+        String state =
+                UriComponentsBuilder.fromUri(location).build().getQueryParams().getFirst("state");
+
+        var callback = auth.callback(state, authorizationCode, null, visitorId);
+        assertThat(callback.cookieName()).isEqualTo("kakao_signup");
+        assertThat(callback.cookieValue()).isNotBlank();
+        return callback.cookieValue();
     }
 }

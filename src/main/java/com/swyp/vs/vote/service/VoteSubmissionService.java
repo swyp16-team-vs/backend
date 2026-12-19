@@ -48,10 +48,6 @@ public class VoteSubmissionService {
         List<ReasonOptionSummary> pollReasons = pollQuery.findReasonOptions(poll.id());
         var selection = selectionValidator.validate(poll.judgeType(), request, pollReasons);
 
-        /**
-         * 기타 의견이 있으면 욕설, 혐오 표현 검사가 이루어진다.
-         * 이 부분에 추가해야한다.
-         */
         Long shareLinkId = shareLinkQuery
                 .findAttribution(poll.id(), request.ref())
                 .map(ShareLinkQuery.Attribution::shareLinkId)
