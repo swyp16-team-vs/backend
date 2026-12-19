@@ -10,14 +10,12 @@ import java.time.Duration;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
-@EnableScheduling
 @RequiredArgsConstructor
 public class WithdrawalProcessor {
 
@@ -96,7 +94,7 @@ public class WithdrawalProcessor {
                     return true;
                 }
 
-                //회원이 남아있는 경우 -> 재시도를 예약
+                // 회원이 남아있는 경우 -> 재시도를 예약
                 if (job.lease().equals(guard.getNextRetryAt())) {
                     guard.failed(clock.instant());
                 }
