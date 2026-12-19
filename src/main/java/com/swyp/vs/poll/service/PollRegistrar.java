@@ -17,6 +17,7 @@ import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.repository.AiVerdictRepository;
 import com.swyp.vs.poll.repository.PollRepository;
 import com.swyp.vs.poll.repository.ReasonOptionRepository;
+import com.swyp.vs.reward.PointRewarder;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,6 +50,7 @@ public class PollRegistrar {
     private final MemberQuery members;
     private final WithdrawalQuery withdrawals;
     private final ModerationQuery moderation;
+    private final PointRewarder rewards;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
@@ -104,14 +106,19 @@ public class PollRegistrar {
                 now));
         reasons.saveAll(reasonOptions(poll, request));
         verdicts.save(AiVerdict.pending(poll, now));
-        serverEvents.recordPollCreated(
+        long eventId = serverEvents.recordPollCreated(
                 memberId, deviceId, poll.getId(), poll.getCategory().name(), idempotencyKey, requestHash, now);
+        // 회원 잠금 아래에서 적립해 첫 사연 보너스와 그날 +20 지급 건수가 동시 등록에도 정확하다.
+        int levelBefore = members.getLevelNumber(memberId);
+        int earned =
+                rewards.rewardPollCreated(memberId, poll.getId(), eventId, members.isFirstBonusEligible(memberId), now);
+        Reward reward = new Reward(earned, members.getLevelNumber(memberId) > levelBefore);
         if (reviewReason != null) {
             moderation.queueForReview(poll.getId(), poll.getSlug(), reviewReason);
         }
         // 커밋 뒤에 AI 판결 생성이 시작된다.
         events.publishEvent(new AiVerdictRequested(poll.getId()));
-        return new Registered(poll, AiVerdictStatus.PENDING, false);
+        return new Registered(poll, AiVerdictStatus.PENDING, false, reward);
     }
 
     private Optional<Registered> replayOf(String idempotencyKey, byte[] requestHash) {
@@ -135,6 +142,16 @@ public class PollRegistrar {
         ReasonOptions.validate(request.judgeType(), request.reasonOptions());
     }
 
-    /** @param replayed 같은 멱등 키의 재전송이라 기존 사연을 돌려준 경우 */
-    public record Registered(Poll poll, AiVerdictStatus aiVerdictStatus, boolean replayed) {}
+    /**
+     * @param replayed 같은 멱등 키의 재전송이라 기존 사연을 돌려준 경우
+     * @param reward 이번 등록의 보상. 재전송이면 null
+     */
+    public record Registered(Poll poll, AiVerdictStatus aiVerdictStatus, boolean replayed, Reward reward) {
+
+        public Registered(Poll poll, AiVerdictStatus aiVerdictStatus, boolean replayed) {
+            this(poll, aiVerdictStatus, replayed, null);
+        }
+    }
+
+    public record Reward(int earnedPoints, boolean levelUp) {}
 }

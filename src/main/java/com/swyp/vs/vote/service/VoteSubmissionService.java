@@ -4,6 +4,7 @@ import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_OTHER_OPINION_REJECT
 
 import com.swyp.vs.common.auth.AuthenticatedMember;
 import com.swyp.vs.common.exception.BusinessException;
+import com.swyp.vs.member.MemberQuery;
 import com.swyp.vs.moderation.ModerationQuery;
 import com.swyp.vs.poll.PollQuery;
 import com.swyp.vs.poll.PollQuery.ReasonOptionSummary;
@@ -39,6 +40,8 @@ public class VoteSubmissionService {
     private final VoteResultReader voteResultReader;
     private final VoteEligibility eligibility;
     private final ModerationQuery moderation;
+    private final MemberQuery members;
+    private final VotePointAccrual pointAccrual;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public VoteResultResponse submit(
@@ -48,6 +51,12 @@ public class VoteSubmissionService {
         // AI를 부르지 않는 로컬 욕설 사전 검사라 트랜잭션 안에서 하되, 사연 행을 잠그기 전에 해 다른 투표와 수정이 기다리지 않게 한다.
         if (request.otherOpinion() != null && moderation.containsProfanity(request.otherOpinion())) {
             throw new BusinessException(VOTE_OTHER_OPINION_REJECTED);
+        }
+
+        // 포인트 순번과 첫 판결은 회원 단위로 세므로 같은 회원의 투표를 직렬화한다. 투표 INSERT의 FK 잠금보다 먼저, 사연 잠금보다 먼저 잡아
+        // 회원 → 사연 순서를 지킨다. 투표 시각도 잠금 뒤에 정해져 순번과 시각 순서가 어긋나지 않는다.
+        if (memberId != null && !members.lockForSessionChange(memberId)) {
+            throw new IllegalStateException("회원이 없습니다.");
         }
 
         var target = eligibility.lockEligible(slug, memberId, deviceId);
@@ -87,6 +96,10 @@ public class VoteSubmissionService {
         // -> 결과 조회에 방금 저장한 투표, 선택한 이유, 기타 의견이 포함된다.
         // flush 이후에도 트랜잭션은 유지되므로, 뒤에서 실패하면 함께 롤백된다.
         voteRepository.flush();
+
+        if (memberId != null) {
+            pointAccrual.accrue(vote, !selectedOptions.isEmpty(), request.otherOpinion() != null);
+        }
 
         MyVoteResponse myVote = MyVoteResponse.from(selection.decisionValue(), selection.selectedReasons());
 

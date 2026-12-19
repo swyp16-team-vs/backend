@@ -161,6 +161,11 @@ public class MemberService implements MemberQuery {
         return members.findById(memberId).map(Member::isFirstBonusEligible).orElse(false);
     }
 
+    @Override
+    public int getLevelNumber(long memberId) {
+        return members.findLevelNumber(memberId).orElseThrow(() -> new IllegalStateException("회원을 찾을 수 없습니다."));
+    }
+
     /**
      * 내 정보 조회
      */

@@ -26,7 +26,7 @@ public class ServerEventService implements ServerEventLog {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void recordPollCreated(
+    public long recordPollCreated(
             long memberId,
             Long deviceId,
             long pollId,
@@ -34,7 +34,9 @@ public class ServerEventService implements ServerEventLog {
             String idempotencyKey,
             byte[] requestHash,
             Instant now) {
-        events.save(ServerEvent.pollCreated(memberId, deviceId, pollId, category, idempotencyKey, requestHash, now));
+        return events.save(
+                        ServerEvent.pollCreated(memberId, deviceId, pollId, category, idempotencyKey, requestHash, now))
+                .getId();
     }
 
     @Override
@@ -42,5 +44,18 @@ public class ServerEventService implements ServerEventLog {
     public long recordAttendance(long memberId, long deviceId, LocalDate kstDate, Instant now) {
         return events.save(ServerEvent.attended(memberId, deviceId, kstDate, now))
                 .getId();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long recordVoteSubmitted(long memberId, long deviceId, long pollId, long voteId, Instant now) {
+        return events.save(ServerEvent.voteSubmitted(memberId, deviceId, pollId, voteId, now))
+                .getId();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long recordPollDeleted(long memberId, long pollId, Instant now) {
+        return events.save(ServerEvent.pollDeleted(memberId, pollId, now)).getId();
     }
 }

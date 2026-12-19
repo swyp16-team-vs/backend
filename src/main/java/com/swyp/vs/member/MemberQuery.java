@@ -50,4 +50,7 @@ public interface MemberQuery {
 
     // 회원가입 시 첫 보상 지급 자격을 확인한다.
     boolean isFirstBonusEligible(long memberId);
+
+    // 현재 레벨 번호. 적립 전후를 비교해 레벨업을 판단한다. 회원이 없으면 예외
+    int getLevelNumber(long memberId);
 }

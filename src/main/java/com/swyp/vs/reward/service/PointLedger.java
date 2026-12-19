@@ -23,17 +23,20 @@ public class PointLedger {
     public record Entry(PointAction action, int delta) {}
 
     /**
-     * 한 근거 이벤트에서 나온 적립을 저장하고 누적 포인트 이벤트를 한 번 발행한다.
+     * 한 근거 이벤트에서 나온 적립을 저장하고 누적 포인트 이벤트를 한 번 발행한다. 이번에 적립한 합계를 반환한다.
      * 같은 (근거 이벤트, 사유)는 UNIQUE(uk_point_source)로 한 번만 저장된다.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void grant(long memberId, Long pollId, long sourceEventId, List<Entry> entries, Instant now) {
+    public int grant(long memberId, Long pollId, long sourceEventId, List<Entry> entries, Instant now) {
         if (entries.isEmpty()) {
-            return;
+            return 0;
         }
+        int earned = 0;
         for (Entry entry : entries) {
             points.save(new Point(memberId, pollId, sourceEventId, entry.action(), entry.delta(), now));
+            earned += entry.delta();
         }
         events.publishEvent(new PointsAccruedEvent(memberId, points.sumDeltaByMemberId(memberId)));
+        return earned;
     }
 }

@@ -5,8 +5,9 @@ import com.swyp.vs.poll.domain.Category;
 import com.swyp.vs.poll.domain.JudgeType;
 import com.swyp.vs.poll.domain.Poll;
 import java.time.Instant;
+import java.util.List;
 
-/** 사연 id는 넣지 않는다. 보상(F-18)은 아직 연결하지 않아 reward는 항상 null이다. */
+/** 사연 id는 넣지 않는다. 멱등 재전송이면 reward는 null이다. */
 public record CreatePollResponse(
         String slug,
         String title,
@@ -18,9 +19,10 @@ public record CreatePollResponse(
         Instant expiresAt,
         AiVerdictStatus aiVerdictStatus,
         boolean privacyWarning,
-        Object reward) {
+        RewardResponse reward) {
 
-    public static CreatePollResponse from(Poll poll, AiVerdictStatus aiVerdictStatus, boolean privacyWarning) {
+    public static CreatePollResponse from(
+            Poll poll, AiVerdictStatus aiVerdictStatus, boolean privacyWarning, RewardResponse reward) {
         return new CreatePollResponse(
                 poll.getSlug(),
                 poll.getTitle(),
@@ -32,6 +34,16 @@ public record CreatePollResponse(
                 poll.getExpiresAt(),
                 aiVerdictStatus,
                 privacyWarning,
-                null);
+                reward);
     }
+
+    /** @param unlockedBadges 해금된 뱃지. 뱃지 기능 전까지 항상 빈 배열이다. */
+    public record RewardResponse(int earnedPoints, boolean levelUp, List<UnlockedBadge> unlockedBadges) {
+
+        public static RewardResponse of(int earnedPoints, boolean levelUp) {
+            return new RewardResponse(earnedPoints, levelUp, List.of());
+        }
+    }
+
+    public record UnlockedBadge(String code, String name) {}
 }
