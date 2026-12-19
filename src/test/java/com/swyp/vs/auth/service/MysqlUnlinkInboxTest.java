@@ -4,17 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeoutException;
 import com.swyp.vs.auth.controller.KakaoUnlinkWebhookController;
 import com.swyp.vs.auth.service.oauth.KakaoUnlinkRequestValidator;
 import java.time.Clock;
- import java.time.Instant;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -181,9 +180,8 @@ class MysqlUnlinkInboxTest {
      * 거부 요청: 잘못된 admin key, app id 로 요청하면 UnlinkInbox.receive() 가 호출되지 않는다.
      */
     @Test
-    void 웹훅은_DB_접수가_끝날_때까지_대기하고_회원_정리_완료_전에는_응답한다()
-        throws Exception {
-        //-> withdrawal_guard 접수 완료와 회원 정리 완료를 각각 제어하는 방식
+    void 웹훅은_DB_접수가_끝날_때까지_대기하고_회원_정리_완료_전에는_응답한다() throws Exception {
+        // -> withdrawal_guard 접수 완료와 회원 정리 완료를 각각 제어하는 방식
 
         var acceptStarted = new CountDownLatch(1);
         var allowAcceptReturn = new CountDownLatch(1);
@@ -197,15 +195,17 @@ class MysqlUnlinkInboxTest {
         });
 
         doAnswer(invocation -> {
-            cleanupStarted.countDown();
-            allowCleanupReturn.await();
-            return null;
-        }).when(processor).finishConfirmed(MEMBER_ID);
+                    cleanupStarted.countDown();
+                    allowCleanupReturn.await();
+                    return null;
+                })
+                .when(processor)
+                .finishConfirmed(MEMBER_ID);
 
         try (var requests = Executors.newSingleThreadExecutor()) {
             try {
-                var response = requests.submit(() ->
-                    controller.unlink("KakaoAK test-key", "10", SUBJECT, "UNLINK_FROM_APPS"));
+                var response =
+                        requests.submit(() -> controller.unlink("KakaoAK test-key", "10", SUBJECT, "UNLINK_FROM_APPS"));
 
                 // 1. DB 접수에 진입했지만 아직 반환하지 않았다.
                 assertThat(acceptStarted.await(5, TimeUnit.SECONDS)).isTrue();
@@ -248,6 +248,7 @@ class MysqlUnlinkInboxTest {
         assertThat(response.getBody()).isNull();
         verifyNoInteractions(mockInbox);
     }
+
     @Test
     void 앱_ID가_일치하지_않으면_인박스에_전달하지_않는다() {
         var mockInbox = mock(UnlinkInbox.class);
@@ -261,6 +262,4 @@ class MysqlUnlinkInboxTest {
         assertThat(response.getBody()).isNull();
         verifyNoInteractions(mockInbox);
     }
-
-
 }

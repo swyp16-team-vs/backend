@@ -657,10 +657,10 @@ class WithdrawalMysqlTest {
      * 스케줄러가 DB 기록만을 보고 유실된 회원 데이터를 찾아. 회원 삭제를 마친다.
      */
     @Test
-    void 웹훅_접수_직후_정리가_중단되도_재처리로_탈퇴를_완료한다(){
+    void 웹훅_접수_직후_정리가_중단되도_재처리로_탈퇴를_완료한다() {
         long memberId = prepare();
 
-        //접수까지만 실행하여 커밋 직후 즉시 정리 작업이 유실된 상황을 만든다.
+        // 접수까지만 실행하여 커밋 직후 즉시 정리 작업이 유실된 상황을 만든다.
         var acceptedMemberId = service.acceptKakaoUnlink("123", Instant.now());
 
         assertThat(acceptedMemberId).contains(memberId);
@@ -712,6 +712,5 @@ class WithdrawalMysqlTest {
 
         // 웹훅으로 이미 해제가 확인됐으므로 복구 중에도 카카오 호출은 0회다.
         verifyNoInteractions(kakao);
-
     }
 }
