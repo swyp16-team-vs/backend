@@ -18,6 +18,7 @@ import com.swyp.vs.poll.domain.Side;
 import com.swyp.vs.poll.domain.Visibility;
 import com.swyp.vs.poll.dto.response.MyPollCardResponse;
 import com.swyp.vs.poll.dto.response.MyPollDetailResponse;
+import com.swyp.vs.poll.dto.response.PollCardResult;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.service.PollBrowseServiceTest.FakeVotes;
 import java.time.Clock;
@@ -119,12 +120,12 @@ class MyPollServiceTest {
     @Test
     void 진행_중인_사연도_결과를_내려준다() {
         Poll poll = persist(me, 1);
-        votes.tally(poll, 12, 7, 5);
+        votes.tally(poll, 12, 70);
 
         var card = service.getMyPolls(me, null, 0, 10).items().getFirst();
 
         assertThat(card.voteCount()).isEqualTo(12);
-        assertThat(card.result()).isEqualTo(new MyPollCardResponse.Result(7, 5));
+        assertThat(card.result()).isEqualTo(new PollCardResult(6, 4));
     }
 
     @Test
@@ -145,7 +146,7 @@ class MyPollServiceTest {
     @Test
     void 투표가_있으면_수정할_수_없다() {
         Poll poll = persistWithVerdict(me, 1);
-        votes.tally(poll, 1, 1, 0);
+        votes.tally(poll, 1, 10);
 
         MyPollDetailResponse detail = service.getMyPoll(me, poll.getSlug());
 

@@ -1,14 +1,15 @@
 package com.swyp.vs.vote.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.swyp.vs.poll.JudgmentRatio;
 import java.util.Arrays;
 import java.util.Map;
 
 @JsonInclude(JsonInclude.Include.NON_NULL) // java 객체를 json 으로 바꿀 때 null 값은 제외한다.
 public record HumanResultResponse(
-        Map<String, Integer> result,
-        Map<String, Long> sideCounts,
-        Map<String, Double> sidePercentages,
+        Map<String, Integer> result, // A=4, B=6 (점수 비율)
+        Map<String, Long> sideCounts, // A=2, B=2 NEUTRAL=0 (A, B 편의 사람수)
+        Map<String, Double> sidePercentages, // A=50, B=50, NEUTRAL=0 (A, B편 사람수 비율)
         long[] distribution) {
 
     /** countsByScore의 인덱스는 0~10점, 각 값은 해당 점수의 득표 수. */
@@ -33,12 +34,12 @@ public record HumanResultResponse(
     private static HumanResultResponse binary(long[] counts, long totalVotes) {
         long a = counts[10];
         long b = counts[0];
-        int aShare = (int) Math.round(10.0 * a / totalVotes);
+        JudgmentRatio ratio = JudgmentRatio.from(10L * a, totalVotes);
 
-        return new HumanResultResponse(Map.of("A", aShare, "B", 10 - aShare), Map.of("A", a, "B", b), null, null);
+        return new HumanResultResponse(Map.of("A", ratio.a(), "B", ratio.b()), Map.of("A", a, "B", b), null, null);
     }
 
-    // 정도현 사연의 humanResult
+    // 정도형 사연의 humanResult
     private static HumanResultResponse scale(long[] counts, long totalVotes) {
         long b = Arrays.stream(counts, 0, 5).sum(); // 0~4점
         long neutral = counts[5];
@@ -48,10 +49,10 @@ public record HumanResultResponse(
         for (int score = 0; score < counts.length; score++) {
             scoreSum += score * counts[score];
         }
-        int aShare = (int) Math.round((double) scoreSum / totalVotes);
+        JudgmentRatio ratio = JudgmentRatio.from(scoreSum, totalVotes);
 
         return new HumanResultResponse(
-                Map.of("A", aShare, "B", 10 - aShare),
+                Map.of("A", ratio.a(), "B", ratio.b()),
                 Map.of("A", a, "B", b, "NEUTRAL", neutral),
                 Map.of(
                         "A", percentage(a, totalVotes),

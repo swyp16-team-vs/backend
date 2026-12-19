@@ -20,6 +20,7 @@ import com.swyp.vs.poll.dto.response.MyPollCardResponse;
 import com.swyp.vs.poll.dto.response.MyPollDetailResponse;
 import com.swyp.vs.poll.dto.response.MyPollListMeta;
 import com.swyp.vs.poll.dto.response.MyPollPage;
+import com.swyp.vs.poll.dto.response.PollCardResult;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.service.MyPollService;
 import java.time.Instant;
@@ -65,7 +66,7 @@ class MyPollControllerTest {
                 Category.DAILY,
                 JudgeType.BINARY,
                 12,
-                new MyPollCardResponse.Result(7, 5),
+                new PollCardResult(6, 4),
                 EXPIRES,
                 false,
                 Visibility.PUBLIC);
@@ -75,7 +76,8 @@ class MyPollControllerTest {
         mockMvc.perform(get(URL).param("status", "OPEN"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].slug").value("abc"))
-                .andExpect(jsonPath("$.data[0].result.aCount").value(7))
+                .andExpect(jsonPath("$.data[0].result.aCount").value(6))
+                .andExpect(jsonPath("$.data[0].result.bCount").value(4))
                 .andExpect(jsonPath("$.data[0].visibility").value("PUBLIC"))
                 .andExpect(jsonPath("$.meta.page").value(0))
                 .andExpect(jsonPath("$.meta.totalElements").value(1))

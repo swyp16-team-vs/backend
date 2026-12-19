@@ -14,12 +14,10 @@ public record MyPollCardResponse(
         Category category,
         JudgeType judgeType,
         long voteCount,
-        Result result,
+        PollCardResult result,
         Instant expiresAt,
         boolean closed,
         Visibility visibility) {
-
-    public record Result(long aCount, long bCount) {}
 
     public static MyPollCardResponse from(Poll poll, VoteTally tally, boolean closed) {
         return new MyPollCardResponse(
@@ -28,7 +26,7 @@ public record MyPollCardResponse(
                 poll.getCategory(),
                 poll.getJudgeType(),
                 tally.total(),
-                new Result(tally.aCount(), tally.bCount()),
+                PollCardResult.from(tally),
                 poll.getExpiresAt(),
                 closed,
                 poll.getVisibility());
