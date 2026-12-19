@@ -59,6 +59,22 @@ reward:
       daily: 2
       first: 30
       streak7: 15
+    poll:
+      first: 50
+      registration: 20
+      daily-registration-limit: 2
+    vote:
+      first: 30
+      high-base: 5
+      high-until: 10
+      low-base: 2
+      daily-cap: 30
+      full-read: 2
+      reason: 2
+      other-opinion: 3
+      streak: 5
+      streak-count: 5
+      streak-gap: PT30M
 
 openai:
   api-key: "${OPENAI_API_KEY:}"

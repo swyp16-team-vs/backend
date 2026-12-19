@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.swyp.vs.TestcontainersConfiguration;
+import com.swyp.vs.activity.ServerEventLog;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.ErrorCode;
 import com.swyp.vs.poll.domain.Category;
@@ -14,6 +15,7 @@ import com.swyp.vs.poll.domain.ReasonOption;
 import com.swyp.vs.poll.domain.Side;
 import com.swyp.vs.poll.domain.Visibility;
 import com.swyp.vs.poll.exception.PollErrorCode;
+import com.swyp.vs.reward.PointRewarder;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -25,6 +27,7 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @DataJpaTest
 @Import({TestcontainersConfiguration.class, PollDeleteService.class, PollDeleteServiceTest.Config.class})
@@ -37,6 +40,13 @@ class PollDeleteServiceTest {
 
     @Autowired
     private PollDeleteService service;
+
+    // 포인트 회수는 PollPointTest에서 실제 빈으로 검증한다.
+    @MockitoBean
+    private ServerEventLog serverEvents;
+
+    @MockitoBean
+    private PointRewarder rewards;
 
     private long me;
     private long other;

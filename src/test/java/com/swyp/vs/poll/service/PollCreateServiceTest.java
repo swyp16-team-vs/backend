@@ -87,6 +87,8 @@ class PollCreateServiceTest {
     @AfterEach
     void tearDown() {
         jdbc.update("delete from review");
+        // 포인트가 근거 이벤트를 참조하므로 먼저 지운다.
+        jdbc.update("delete from point where member_id = ?", ID);
         jdbc.update("delete from server_event where member_id = ?", ID);
         jdbc.update("delete from poll where author_id = ?", ID);
         jdbc.update("delete from withdrawal_guard where member_id = ?", ID);
@@ -100,7 +102,10 @@ class PollCreateServiceTest {
         assertThat(response.slug()).isNotBlank();
         assertThat(response.aiVerdictStatus()).isEqualTo(AiVerdictStatus.PENDING);
         assertThat(response.privacyWarning()).isFalse();
-        assertThat(response.reward()).isNull();
+        // 보상 연결 뒤로 첫 등록은 첫 사연 +50과 일반 등록 +20을 받는다. 레벨 2는 100점부터라 오르지 않는다.
+        assertThat(response.reward().earnedPoints()).isEqualTo(70);
+        assertThat(response.reward().levelUp()).isFalse();
+        assertThat(response.reward().unlockedBadges()).isEmpty();
         assertThat(count("poll")).isEqualTo(1);
         assertThat(count("ai_verdict")).isEqualTo(1);
         assertThat(count("server_event")).isEqualTo(1);
