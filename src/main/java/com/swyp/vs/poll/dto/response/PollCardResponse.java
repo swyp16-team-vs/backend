@@ -16,9 +16,7 @@ public record PollCardResponse(
         Instant expiresAt,
         boolean closed,
         ViewerState viewerState,
-        Result result) {
-
-    public record Result(long aCount, long bCount) {}
+        PollCardResult result) {
 
     /** 투표 전에는 결과를 공개하지 않는다. */
     public static PollCardResponse from(Poll poll, VoteTally tally, ViewerState viewerState, boolean closed) {
@@ -32,6 +30,6 @@ public record PollCardResponse(
                 poll.getExpiresAt(),
                 closed,
                 viewerState,
-                hidden ? null : new Result(tally.aCount(), tally.bCount()));
+                hidden ? null : PollCardResult.from(tally));
     }
 }

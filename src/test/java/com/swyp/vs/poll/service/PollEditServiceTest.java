@@ -311,7 +311,7 @@ class PollEditServiceTest {
         assertError(() -> service.edit(1L, slug, request("저녁", null, REASONS)), PollErrorCode.POLL_NOT_AUTHOR);
         assertError(() -> service.edit(AUTHOR, "없는-slug", request("저녁", null, REASONS)), PollErrorCode.POLL_NOT_FOUND);
 
-        when(votes.tally(List.of(pollId))).thenReturn(Map.of(pollId, new VoteTally(1, 1, 0)));
+        when(votes.tally(List.of(pollId))).thenReturn(Map.of(pollId, new VoteTally(1, 10)));
         assertError(() -> service.edit(AUTHOR, slug, request("저녁", null, REASONS)), PollErrorCode.POLL_HAS_VOTES);
         when(votes.tally(List.of(pollId))).thenReturn(Map.of());
 

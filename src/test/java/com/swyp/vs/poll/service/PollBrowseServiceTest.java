@@ -18,6 +18,7 @@ import com.swyp.vs.poll.domain.Side;
 import com.swyp.vs.poll.domain.ViewerState;
 import com.swyp.vs.poll.dto.response.NextPollResponse;
 import com.swyp.vs.poll.dto.response.PollCardResponse;
+import com.swyp.vs.poll.dto.response.PollCardResult;
 import com.swyp.vs.poll.dto.response.PollDetailResponse;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import java.time.Clock;
@@ -113,9 +114,9 @@ class PollBrowseServiceTest {
         Poll open = persist(Category.DAILY, 1);
         Poll voted = persist(Category.DAILY, 2);
         Poll closed = persist(Category.DAILY, 30);
-        votes.tally(open, 3, 2, 1);
-        votes.tally(voted, 3, 2, 1);
-        votes.tally(closed, 3, 2, 1);
+        votes.tally(open, 4, 17);
+        votes.tally(voted, 4, 17);
+        votes.tally(closed, 4, 17);
         votes.voted.add(voted.getId());
 
         var items = service.getPolls(Set.of(), false, null, 10, GUEST).items();
@@ -124,9 +125,9 @@ class PollBrowseServiceTest {
                 .extracting(PollCardResponse::viewerState)
                 .containsExactly(ViewerState.VOTABLE, ViewerState.VOTED, ViewerState.CLOSED);
         assertThat(items.get(0).result()).isNull();
-        assertThat(items.get(0).voteCount()).isEqualTo(3);
-        assertThat(items.get(1).result()).isEqualTo(new PollCardResponse.Result(2, 1));
-        assertThat(items.get(2).result()).isEqualTo(new PollCardResponse.Result(2, 1));
+        assertThat(items.get(0).voteCount()).isEqualTo(4);
+        assertThat(items.get(1).result()).isEqualTo(new PollCardResult(4, 6));
+        assertThat(items.get(2).result()).isEqualTo(new PollCardResult(4, 6));
     }
 
     @Test
@@ -276,8 +277,8 @@ class PollBrowseServiceTest {
         final Set<Long> passed = new HashSet<>();
         private final Map<Long, VoteTally> tallies = new HashMap<>();
 
-        void tally(Poll poll, long total, long aCount, long bCount) {
-            tallies.put(poll.getId(), new VoteTally(total, aCount, bCount));
+        void tally(Poll poll, long total, long scoreSum) {
+            tallies.put(poll.getId(), new VoteTally(total, scoreSum));
         }
 
         void clear() {
