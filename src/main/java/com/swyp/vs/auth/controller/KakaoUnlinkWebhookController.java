@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -60,6 +61,9 @@ public class KakaoUnlinkWebhookController {
 
             log.error(
                     "AUTH_KAKAO_UNLINK_PROCESSING_FAILED cause={}", e.getClass().getSimpleName());
+
+            // 에러나면 503 반환
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
 
         return ResponseEntity.ok().build();

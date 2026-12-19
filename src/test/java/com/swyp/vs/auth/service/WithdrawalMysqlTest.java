@@ -650,4 +650,68 @@ class WithdrawalMysqlTest {
 
         verify(kakao, times(2)).unlink("123");
     }
+
+    /**
+     * 웹훅 연결 해제 요청을 받고, withdrawal_guard 에 커밋까지 한 이후,
+     * 회원 데이터 삭제 작업에 실패한 상황
+     * 스케줄러가 DB 기록만을 보고 유실된 회원 데이터를 찾아. 회원 삭제를 마친다.
+     */
+    @Test
+    void 웹훅_접수_직후_정리가_중단되도_재처리로_탈퇴를_완료한다(){
+        long memberId = prepare();
+
+        //접수까지만 실행하여 커밋 직후 즉시 정리 작업이 유실된 상황을 만든다.
+        var acceptedMemberId = service.acceptKakaoUnlink("123", Instant.now());
+
+        assertThat(acceptedMemberId).contains(memberId);
+        assertThat(members.existsById(memberId)).isTrue();
+
+        // 해제 확인이 커밋됐고, 회원 정리는 아직 완료되지 않았다.
+        Long guardId = db.queryForObject("""
+            SELECT id
+            FROM withdrawal_guard
+            WHERE member_id = ?
+              AND requested_at IS NOT NULL
+              AND unlinked_at IS NOT NULL
+              AND completed_at IS NULL
+            """, Long.class, memberId);
+        assertThat(guardId).isNotNull();
+
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*)
+            FROM poll
+            WHERE id IN (1, 3)
+              AND visibility = 'HIDDEN'
+              AND deleted_at IS NULL
+            """, Integer.class)).isEqualTo(2);
+
+        // next_retry_at을 수정하지 않는다.
+        // 실제로 저장된 접수 기록을 스케줄러가 스스로 찾을 수 있어야 한다.
+        processor.retry();
+
+        assertThat(members.existsById(memberId)).isFalse();
+
+        // 완료 시 member_id가 NULL이 되므로 접수 때 저장한 guardId로 비교한다.
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*)
+            FROM withdrawal_guard
+            WHERE id = ?
+              AND member_id IS NULL
+              AND unlinked_at IS NOT NULL
+              AND completed_at IS NOT NULL
+              AND next_retry_at IS NULL
+            """, Integer.class, guardId)).isOne();
+
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*)
+            FROM poll
+            WHERE id IN (1, 3)
+              AND visibility = 'DELETED'
+              AND deleted_at IS NOT NULL
+            """, Integer.class)).isEqualTo(2);
+
+        // 웹훅으로 이미 해제가 확인됐으므로 복구 중에도 카카오 호출은 0회다.
+        verifyNoInteractions(kakao);
+
+    }
 }
