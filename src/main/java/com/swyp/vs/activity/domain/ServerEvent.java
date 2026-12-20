@@ -1,6 +1,7 @@
 package com.swyp.vs.activity.domain;
 
 import com.swyp.vs.activity.ServerEventLog.OutcomeRecord;
+import com.swyp.vs.activity.ServerEventLog.VoteCast;
 import com.swyp.vs.activity.ServerEventLog.VoteSubmission;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -33,6 +34,8 @@ public class ServerEvent {
     public static final String SHARE_INFLOW = "SHARE_INFLOW";
     public static final String POLL_VOTES_REACHED = "POLL_VOTES_REACHED";
     public static final String FIRST_VOTE_LINKED = "FIRST_VOTE_LINKED";
+    public static final String VOTE_CAST = "VOTE_CAST";
+    public static final String PASS = "PASS";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -67,6 +70,12 @@ public class ServerEvent {
 
     @Column(updatable = false)
     private Boolean otherOpinion;
+
+    @Column(length = 16, updatable = false)
+    private String inputMode;
+
+    @Column(updatable = false)
+    private Boolean shareInflow;
 
     @Column(nullable = false, updatable = false)
     private Instant occurredAt;
@@ -117,6 +126,30 @@ public class ServerEvent {
         event.otherOpinion = vote.otherOpinion();
         event.occurredAt = now;
         return event;
+    }
+
+    /**
+     * 출시 지표(주간 판결 수, 링크 유입 비율 등)의 근거. 보상용 VOTE_SUBMITTED는 로그인 투표와 익명 첫 판결 연결에만 생겨
+     * 지표에 쓰지 않는다. uk_server_event_vote_type으로 투표당 한 건만 남는다.
+     */
+    public static ServerEvent voteCast(VoteCast vote, Instant now) {
+        ServerEvent event = new ServerEvent();
+        event.memberId = vote.memberId();
+        event.deviceId = vote.deviceId();
+        event.pollId = vote.pollId();
+        event.voteId = vote.voteId();
+        event.eventType = VOTE_CAST;
+        event.idempotencyKey = "vote-cast:" + vote.voteId();
+        event.category = vote.category();
+        event.inputMode = vote.inputMode();
+        event.shareInflow = vote.shareInflow();
+        event.occurredAt = now;
+        return event;
+    }
+
+    /** 패스 이벤트의 멱등 키. 기기와 사연당 한 건이다. */
+    public static String passKey(long deviceId, long pollId) {
+        return "pass:" + deviceId + ":" + pollId;
     }
 
     /** 등록 포인트 회수의 근거. 멱등 키로 사연당 한 건만 남는다. */
