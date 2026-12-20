@@ -58,6 +58,18 @@ public class ServerEventService implements ServerEventLog {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordVoteCast(VoteCast vote, Instant now) {
+        events.save(ServerEvent.voteCast(vote, now));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordPass(long deviceId, long pollId, String category, Instant now) {
+        events.insertPassIfAbsent(deviceId, pollId, ServerEvent.passKey(deviceId, pollId), category, now);
+    }
+
+    @Override
     public long countPollCreated(long memberId) {
         return events.countByMemberIdAndEventType(memberId, ServerEvent.POLL_CREATED);
     }

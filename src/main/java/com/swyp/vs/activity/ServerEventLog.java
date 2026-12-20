@@ -28,6 +28,15 @@ public interface ServerEventLog {
     /** 로그인 투표를 기록하고 이벤트 id를 반환한다. 호출하는 쪽의 트랜잭션에 참여한다. */
     long recordVoteSubmitted(VoteSubmission vote, Instant now);
 
+    /** 로그인 여부와 관계없이 투표마다 지표용 이벤트를 한 건 기록한다. 호출하는 쪽의 트랜잭션에 참여한다. */
+    void recordVoteCast(VoteCast vote, Instant now);
+
+    /**
+     * 패스를 기기와 사연당 한 건 기록한다. 이미 있으면 아무것도 하지 않는다. 호출하는 쪽의 트랜잭션에 참여한다.
+     * 회원은 남기지 않는다. 사연을 잠근 채 회원 FK를 검사하면 회원을 먼저 잠그는 투표와 교착할 수 있다.
+     */
+    void recordPass(long deviceId, long pollId, String category, Instant now);
+
     /** 사연 삭제를 기록하고 이벤트 id를 반환한다. 호출하는 쪽의 트랜잭션에 참여한다. */
     long recordPollDeleted(long memberId, long pollId, Instant now);
 
@@ -95,6 +104,20 @@ public interface ServerEventLog {
             boolean fullRead,
             boolean reasonSelected,
             boolean otherOpinion) {}
+
+    /**
+     * @param memberId 비로그인 투표면 null
+     * @param inputMode 조작 수단 (SWIPE, BUTTON 등)
+     * @param shareInflow 공유 링크로 들어온 투표인지. 공유자 본인 투표는 false
+     */
+    record VoteCast(
+            Long memberId,
+            long deviceId,
+            long pollId,
+            long voteId,
+            String category,
+            String inputMode,
+            boolean shareInflow) {}
 
     /**
      * @param sameCategory 이번 투표와 같은 카테고리의 투표 수

@@ -2,6 +2,8 @@ package com.swyp.vs.vote.service;
 
 import static com.swyp.vs.vote.exception.VoteErrorCode.VOTE_OTHER_OPINION_REJECTED;
 
+import com.swyp.vs.activity.ServerEventLog;
+import com.swyp.vs.activity.ServerEventLog.VoteCast;
 import com.swyp.vs.common.auth.AuthenticatedMember;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.member.MemberQuery;
@@ -44,6 +46,7 @@ public class VoteSubmissionService {
     private final ModerationQuery moderation;
     private final MemberQuery members;
     private final VotePointAccrual pointAccrual;
+    private final ServerEventLog serverEvents;
     private final ApplicationEventPublisher events;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -100,6 +103,18 @@ public class VoteSubmissionService {
         // flush 이후에도 트랜잭션은 유지되므로, 뒤에서 실패하면 함께 롤백된다.
         voteRepository.flush();
 
+        boolean shareInflow = attribution != null && !attribution.isSharer(memberId, deviceId);
+        serverEvents.recordVoteCast(
+                new VoteCast(
+                        memberId,
+                        deviceId,
+                        poll.id(),
+                        vote.getId(),
+                        votePoll.category(),
+                        request.inputMethod().name(),
+                        shareInflow),
+                now);
+
         if (memberId != null) {
             pointAccrual.accrue(vote, votePoll.category(), !selectedOptions.isEmpty(), request.otherOpinion() != null);
         }
@@ -107,7 +122,6 @@ public class VoteSubmissionService {
         MyVoteResponse myVote = MyVoteResponse.from(selection.decisionValue(), selection.selectedReasons());
 
         VoteResultResponse result = voteResultReader.read(votePoll, pollReasons, myVote, now);
-        boolean shareInflow = attribution != null && !attribution.isSharer(memberId, deviceId);
         events.publishEvent(new AuthorRewardRequested(
                 vote.getId(),
                 poll.id(),

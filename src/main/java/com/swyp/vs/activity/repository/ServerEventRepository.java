@@ -1,6 +1,7 @@
 package com.swyp.vs.activity.repository;
 
 import com.swyp.vs.activity.domain.ServerEvent;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -33,6 +34,20 @@ public interface ServerEventRepository extends JpaRepository<ServerEvent, Long> 
             @Param("dawnEndHour") int dawnEndHour);
 
     boolean existsByIdempotencyKey(String idempotencyKey);
+
+    /** 다시 패스해도 트랜잭션을 깨지 않도록 멱등 키 중복은 무시한다. */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            INSERT INTO server_event (device_id, poll_id, event_type, idempotency_key, category, occurred_at)
+            VALUES (:deviceId, :pollId, 'PASS', :idempotencyKey, :category, :occurredAt)
+            ON DUPLICATE KEY UPDATE id = id
+            """)
+    void insertPassIfAbsent(
+            @Param("deviceId") long deviceId,
+            @Param("pollId") long pollId,
+            @Param("idempotencyKey") String idempotencyKey,
+            @Param("category") String category,
+            @Param("occurredAt") Instant occurredAt);
 
     @Query("""
             select e.voteId from ServerEvent e
