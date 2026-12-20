@@ -45,7 +45,8 @@ public class PointRewardService implements PointRewarder {
         if (grantedToday < settings.dailyRegistrationLimit()) {
             entries.add(new Entry(PointAction.POLL_REGISTRATION, settings.registration()));
         }
-        return ledger.grant(memberId, pollId, sourceEventId, entries, now);
+        // 사연 등록 응답의 reward.earnedPoints로 이미 보여주므로 토스트로 다시 띄우지 않는다.
+        return ledger.grant(memberId, pollId, sourceEventId, entries, true, now);
     }
 
     @Override

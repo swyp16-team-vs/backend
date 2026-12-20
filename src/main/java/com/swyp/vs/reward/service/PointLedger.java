@@ -28,12 +28,18 @@ public class PointLedger {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public int grant(long memberId, Long pollId, long sourceEventId, List<Entry> entries, Instant now) {
+        return grant(memberId, pollId, sourceEventId, entries, false, now);
+    }
+
+    /** {@code shown}이면 호출한 쪽이 응답으로 적립을 보여주므로 토스트 수령 대상에서 뺀다. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int grant(long memberId, Long pollId, long sourceEventId, List<Entry> entries, boolean shown, Instant now) {
         if (entries.isEmpty()) {
             return 0;
         }
         int earned = 0;
         for (Entry entry : entries) {
-            points.save(new Point(memberId, pollId, sourceEventId, entry.action(), entry.delta(), now));
+            points.save(new Point(memberId, pollId, sourceEventId, entry.action(), entry.delta(), shown, now));
             earned += entry.delta();
         }
         events.publishEvent(new PointsAccruedEvent(memberId, points.sumDeltaByMemberId(memberId)));

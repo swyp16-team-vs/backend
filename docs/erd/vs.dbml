@@ -431,10 +431,12 @@ Table point {
   action_type varchar(40) [not null] //왜 포인트가 쌓였는지
   delta int [not null] //포인트 몇점인지 +10/-10 등
   created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+  is_toasted boolean [not null, default: false] //적립 토스트를 띄웠는지. 사연 등록 적립, 회수 행은 true로 저장
 
   indexes {
     (source_event_id, action_type) [unique]
     (member_id, created_at) [name: 'idx_point_member_time'] //포인트 내역 조회 시
+    (member_id, is_toasted) [name: 'idx_point_member_toasted'] //토스트 수령 시
   }
 }
 
