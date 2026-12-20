@@ -31,7 +31,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ProblemDetail handleBusiness(BusinessException e) {
         ErrorCode errorCode = e.getErrorCode();
-        log.warn("business exception: {}", errorCode.name());
+        if (errorCode.status().is5xxServerError() && e.getCause() != null) {
+            // 원인 메시지에는 입력값이 담길 수 있어 클래스명만 남긴다.
+            log.warn(
+                    "business exception: {}, cause: {}",
+                    errorCode.name(),
+                    e.getCause().getClass().getName());
+        } else {
+            log.warn("business exception: {}", errorCode.name());
+        }
         ProblemDetail problem = problem(errorCode);
         if (!e.getErrors().isEmpty()) {
             problem.setProperty(ERRORS, e.getErrors());

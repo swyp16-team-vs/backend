@@ -19,4 +19,11 @@ public class BusinessException extends RuntimeException {
         this.errorCode = errorCode;
         this.errors = List.copyOf(errors);
     }
+
+    /** DB 오류 등 원인을 남겨 장애를 추적할 수 있게 한다. */
+    public BusinessException(ErrorCode errorCode, Throwable cause) {
+        super(errorCode.message(), cause);
+        this.errorCode = errorCode;
+        this.errors = List.of();
+    }
 }
