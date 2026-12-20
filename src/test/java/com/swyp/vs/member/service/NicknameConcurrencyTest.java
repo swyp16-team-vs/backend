@@ -97,8 +97,10 @@ class NicknameConcurrencyTest {
             boolean secondWon = awaitResult(second, SECOND_ID, round, failures);
 
             if (!failures.isEmpty()) {
-                var error = new AssertionError(round + "[경쟁 실행] 회원별 오류를 확인하세요.");
-                failures.forEach(error::addSuppressed);
+                // Gradle 로그는 suppressed를 출력하지 않으므로 첫 실패를 cause로 둔다.
+                var error = new AssertionError(
+                        round + "[경쟁 실행] 회원별 오류 %d건을 확인하세요.".formatted(failures.size()), failures.getFirst());
+                failures.stream().skip(1).forEach(error::addSuppressed);
                 throw error;
             }
 

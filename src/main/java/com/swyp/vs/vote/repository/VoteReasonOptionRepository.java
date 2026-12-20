@@ -12,6 +12,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface VoteReasonOptionRepository extends JpaRepository<VoteReasonOption, VoteReasonOptionId> {
 
+    boolean existsByIdVoteId(Long voteId);
+
     /**
      * 인터페이스 안에 인터페이스 넣기: 일종의 타입 처럼 사용, "인터페이스 프로젝션"
      * reasonOptionId: 별칭 , getReasonOptionId(): 결과를 읽는 메서드

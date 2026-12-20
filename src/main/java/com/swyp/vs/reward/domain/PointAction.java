@@ -14,5 +14,7 @@ public enum PointAction {
     VOTE_FULL_READ,
     VOTE_REASON,
     VOTE_OTHER_OPINION,
-    VOTE_STREAK_5
+    VOTE_STREAK_5,
+    SHARE_INFLOW,
+    POLL_VOTES_10
 }

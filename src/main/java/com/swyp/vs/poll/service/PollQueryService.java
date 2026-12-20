@@ -9,9 +9,11 @@ import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.repository.AiVerdictRepository;
 import com.swyp.vs.poll.repository.PollRepository;
 import com.swyp.vs.poll.repository.ReasonOptionRepository;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +68,32 @@ public class PollQueryService implements PollQuery {
                 .filter(poll -> poll.getVisibility() == Visibility.PUBLIC && !poll.isDeleted())
                 .map(PollQueryService::toVotePoll)
                 .orElseThrow(() -> new BusinessException(PollErrorCode.POLL_NOT_FOUND));
+    }
+
+    @Override
+    public List<Long> findFinalizationCandidates(Instant cutoff, int limit) {
+        return pollRepository.findFinalizationCandidates(cutoff, Limit.of(limit));
+    }
+
+    @Override
+    public Optional<FinalizationTarget> findFinalizationTarget(long pollId) {
+        return pollRepository
+                .findById(pollId)
+                .map(poll -> new FinalizationTarget(
+                        poll.getId(),
+                        poll.getVisibility() == Visibility.PUBLIC,
+                        poll.getCategory().name(),
+                        poll.getFinalizedAt() != null,
+                        findReadyAiVerdict(pollId)
+                                .map(AiVerdictSummary::decisionValue)
+                                .orElse(null),
+                        poll.getAuthorId()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int markFinalized(long pollId, Instant now) {
+        return pollRepository.markFinalized(pollId, now);
     }
 
     private static VotePoll toVotePoll(Poll poll) {

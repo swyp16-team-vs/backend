@@ -5,6 +5,8 @@ import com.swyp.vs.activity.domain.ServerEvent;
 import com.swyp.vs.activity.repository.ServerEventRepository;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ServerEventService implements ServerEventLog {
+
+    private static final List<String> OUTCOME_TYPES =
+            Arrays.stream(VoteOutcome.values()).map(VoteOutcome::eventType).toList();
 
     private final ServerEventRepository events;
 
@@ -68,6 +73,66 @@ public class ServerEventService implements ServerEventLog {
                 row.getSameCategory(),
                 row.getCategories(),
                 row.getDawn());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordVoteOutcomes(long pollId, List<OutcomeRecord> outcomes, Instant now) {
+        events.saveAll(outcomes.stream()
+                .map(outcome -> ServerEvent.voteOutcome(outcome, pollId, now))
+                .toList());
+        events.flush();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void assignOutcomeMember(long voteId, long memberId) {
+        events.assignMember(voteId, memberId, OUTCOME_TYPES);
+    }
+
+    @Override
+    public OutcomeStats outcomeStats(long memberId) {
+        var row = events.outcomeStats(memberId);
+        return new OutcomeStats(
+                row.getMajority(), row.getMinority(), row.getTie(), row.getAiAgree(), row.getAiDisagree());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long recordShareInflow(Long sharerMemberId, long voterDeviceId, long voteId, long pollId, Instant now) {
+        return events.save(ServerEvent.shareInflow(sharerMemberId, voterDeviceId, voteId, pollId, now))
+                .getId();
+    }
+
+    @Override
+    public long countShareInflow(long sharerMemberId) {
+        return events.countByMemberIdAndEventType(sharerMemberId, ServerEvent.SHARE_INFLOW);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Long> recordPollVotesReached(long authorId, long pollId, Instant now) {
+        if (events.existsByIdempotencyKey(ServerEvent.pollVotesReachedKey(pollId))) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                events.save(ServerEvent.pollVotesReached(authorId, pollId, now)).getId());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordFirstVoteLinked(long memberId, long voteId, long pollId, Instant now) {
+        events.saveAndFlush(ServerEvent.firstVoteLinked(memberId, voteId, pollId, now));
+    }
+
+    @Override
+    public boolean hasLinkedVote(long memberId) {
+        return events.existsByIdempotencyKey(ServerEvent.firstVoteLinkKey(memberId));
+    }
+
+    @Override
+    public Optional<Long> findLinkedVoteId(long memberId) {
+        return events.findVoteIdByMemberIdAndEventType(memberId, ServerEvent.FIRST_VOTE_LINKED);
     }
 
     @Override

@@ -14,7 +14,20 @@ import org.springframework.validation.annotation.Validated;
 public record RewardProperties(
         @Valid @NotNull Attendance attendance,
         @Valid @NotNull Poll poll,
-        @Valid @NotNull Vote vote) {
+        @Valid @NotNull Vote vote,
+        @Valid @NotNull Author author) {
+
+    /**
+     * 남의 투표로 글쓴이가 받는 포인트.
+     *
+     * @param shareInflowCap 사연당 공유 유입 포인트 지급 건수 상한
+     * @param pollVotesThreshold 사연이 처음 이 표 수에 닿으면 {@code pollVotes}를 준다
+     */
+    public record Author(
+            @PositiveOrZero int shareInflow,
+            @Positive int shareInflowCap,
+            @PositiveOrZero int pollVotes,
+            @Positive int pollVotesThreshold) {}
 
     public record Attendance(
             @PositiveOrZero int daily,

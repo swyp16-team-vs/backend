@@ -1,3 +1,6 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
+
 plugins {
 	java
 	jacoco
@@ -59,6 +62,13 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	// CI 로그만으로 실패 원인을 볼 수 있게 메시지, 원인, 스택까지 출력한다.
+	testLogging {
+		events(TestLogEvent.FAILED)
+		exceptionFormat = TestExceptionFormat.FULL
+		showCauses = true
+		showStackTraces = true
+	}
 }
 
 tasks.test {

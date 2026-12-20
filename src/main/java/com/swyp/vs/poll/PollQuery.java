@@ -3,6 +3,7 @@ package com.swyp.vs.poll;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.poll.domain.ReasonOption;
 import com.swyp.vs.poll.exception.PollErrorCode;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,6 +44,28 @@ public interface PollQuery {
     }
 
     VotePoll getPublicPollForVoteResult(String slug);
+
+    /** 마감 시각이 cutoff 이하인데 아직 마감 처리하지 않은 사연 id, 마감 시각 순 */
+    List<Long> findFinalizationCandidates(Instant cutoff, int limit);
+
+    /** 마감 판정에 필요한 사연 상태와 READY인 AI 판결값 */
+    Optional<FinalizationTarget> findFinalizationTarget(long pollId);
+
+    /** 아직 마감 처리하지 않았을 때만 마감 시각을 남기고 영향 행 수를 반환한다. 사연 행을 잠그므로 트랜잭션의 마지막에 부른다. */
+    int markFinalized(long pollId, Instant now);
+
+    /**
+     * @param finalized 이미 마감 처리했는지
+     * @param aiDecisionValue READY인 AI 판결이 없으면 null
+     * @param authorId 글쓴이가 탈퇴했으면 null
+     */
+    record FinalizationTarget(
+            long pollId,
+            boolean isPublic,
+            String category,
+            boolean finalized,
+            Integer aiDecisionValue,
+            Long authorId) {}
 
     record VotePoll(PollSummary summary, String slug, String title, String category, String optionA, String optionB) {}
 }

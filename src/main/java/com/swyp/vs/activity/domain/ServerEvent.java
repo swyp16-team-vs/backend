@@ -1,5 +1,6 @@
 package com.swyp.vs.activity.domain;
 
+import com.swyp.vs.activity.ServerEventLog.OutcomeRecord;
 import com.swyp.vs.activity.ServerEventLog.VoteSubmission;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -29,6 +30,9 @@ public class ServerEvent {
     public static final String ATTENDANCE = "ATTENDANCE";
     public static final String VOTE_SUBMITTED = "VOTE_SUBMITTED";
     public static final String POLL_DELETED = "POLL_DELETED";
+    public static final String SHARE_INFLOW = "SHARE_INFLOW";
+    public static final String POLL_VOTES_REACHED = "POLL_VOTES_REACHED";
+    public static final String FIRST_VOTE_LINKED = "FIRST_VOTE_LINKED";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -122,6 +126,68 @@ public class ServerEvent {
         event.pollId = pollId;
         event.eventType = POLL_DELETED;
         event.idempotencyKey = "poll_deleted:" + pollId;
+        event.occurredAt = now;
+        return event;
+    }
+
+    /**
+     * 마감 뱃지의 근거. 열을 추가하지 않으려고 결과마다 이벤트 타입을 따로 두며,
+     * uk_server_event_vote_type이 같은 투표의 같은 결과를 한 번만 남겨 배치를 다시 돌려도 중복되지 않는다.
+     */
+    public static ServerEvent voteOutcome(OutcomeRecord outcome, long pollId, Instant now) {
+        ServerEvent event = new ServerEvent();
+        event.memberId = outcome.memberId();
+        event.deviceId = outcome.deviceId();
+        event.pollId = pollId;
+        event.voteId = outcome.voteId();
+        event.eventType = outcome.outcome().eventType();
+        event.idempotencyKey =
+                "finalize:" + outcome.voteId() + ":" + outcome.outcome().name();
+        event.occurredAt = now;
+        return event;
+    }
+
+    /** 공유 유입 포인트와 공유 메신저의 근거. 회원은 공유자다. */
+    public static ServerEvent shareInflow(
+            Long sharerMemberId, long voterDeviceId, long voteId, long pollId, Instant now) {
+        ServerEvent event = new ServerEvent();
+        event.memberId = sharerMemberId;
+        event.deviceId = voterDeviceId;
+        event.pollId = pollId;
+        event.voteId = voteId;
+        event.eventType = SHARE_INFLOW;
+        event.idempotencyKey = "share_inflow:" + voteId;
+        event.occurredAt = now;
+        return event;
+    }
+
+    /** 사연 기준 표 달성 포인트의 근거. 멱등 키로 사연당 한 건만 남는다. */
+    public static ServerEvent pollVotesReached(long authorId, long pollId, Instant now) {
+        ServerEvent event = new ServerEvent();
+        event.memberId = authorId;
+        event.pollId = pollId;
+        event.eventType = POLL_VOTES_REACHED;
+        event.idempotencyKey = pollVotesReachedKey(pollId);
+        event.occurredAt = now;
+        return event;
+    }
+
+    public static String pollVotesReachedKey(long pollId) {
+        return "poll_votes_reached:" + pollId;
+    }
+
+    /** 익명 첫 판결 연결. 멱등 키로 계정당 한 건만 남는다. */
+    public static String firstVoteLinkKey(long memberId) {
+        return "first_vote_link:" + memberId;
+    }
+
+    public static ServerEvent firstVoteLinked(long memberId, long voteId, long pollId, Instant now) {
+        ServerEvent event = new ServerEvent();
+        event.memberId = memberId;
+        event.pollId = pollId;
+        event.voteId = voteId;
+        event.eventType = FIRST_VOTE_LINKED;
+        event.idempotencyKey = firstVoteLinkKey(memberId);
         event.occurredAt = now;
         return event;
     }
