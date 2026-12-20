@@ -163,4 +163,19 @@ class LaunchMetricEventTest {
                         device))
                 .containsExactly("DAILY");
     }
+
+    /** 회원 FK를 검사하지 않아야 사연을 잠근 패스가 회원을 먼저 잠그는 투표와 교착하지 않는다. */
+    @Test
+    void 로그인_패스도_PASS에_회원을_남기지_않는다() {
+        Member member = fixture.member(true, NOW);
+
+        passes.pass(poll.slug(), member.id(), member.deviceId());
+
+        assertThat(db.queryForList(
+                        "SELECT member_id FROM server_event WHERE event_type = 'PASS' AND poll_id = ? AND device_id = ?",
+                        Long.class,
+                        poll.id(),
+                        member.deviceId()))
+                .containsExactly((Long) null);
+    }
 }

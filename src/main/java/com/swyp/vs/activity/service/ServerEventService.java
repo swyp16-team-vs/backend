@@ -65,8 +65,8 @@ public class ServerEventService implements ServerEventLog {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void recordPass(Long memberId, long deviceId, long pollId, String category, Instant now) {
-        events.insertPassIfAbsent(memberId, deviceId, pollId, ServerEvent.passKey(deviceId, pollId), category, now);
+    public void recordPass(long deviceId, long pollId, String category, Instant now) {
+        events.insertPassIfAbsent(deviceId, pollId, ServerEvent.passKey(deviceId, pollId), category, now);
     }
 
     @Override
