@@ -177,13 +177,17 @@ public class ServerEvent {
     }
 
     /** 익명 첫 판결 연결. 멱등 키로 계정당 한 건만 남는다. */
+    public static String firstVoteLinkKey(long memberId) {
+        return "first_vote_link:" + memberId;
+    }
+
     public static ServerEvent firstVoteLinked(long memberId, long voteId, long pollId, Instant now) {
         ServerEvent event = new ServerEvent();
         event.memberId = memberId;
         event.pollId = pollId;
         event.voteId = voteId;
         event.eventType = FIRST_VOTE_LINKED;
-        event.idempotencyKey = "first_vote_link:" + memberId;
+        event.idempotencyKey = firstVoteLinkKey(memberId);
         event.occurredAt = now;
         return event;
     }

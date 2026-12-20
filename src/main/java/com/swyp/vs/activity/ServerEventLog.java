@@ -61,6 +61,9 @@ public interface ServerEventLog {
     /** 익명 첫 판결의 계정 연결을 기록한다. 계정당 한 건이며, 이미 있으면 UNIQUE 위반이 난다. 호출하는 쪽의 트랜잭션에 참여한다. */
     void recordFirstVoteLinked(long memberId, long voteId, long pollId, Instant now);
 
+    /** 회원이 익명 첫 판결 연결을 이미 받았는지. 연결한 사연이 지워져 투표 id가 비어도 참이다. */
+    boolean hasLinkedVote(long memberId);
+
     /** 회원에게 연결된 익명 첫 판결의 투표 id */
     Optional<Long> findLinkedVoteId(long memberId);
 

@@ -1,6 +1,7 @@
 package com.swyp.vs.reward.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.common.auth.AuthenticatedMember;
@@ -32,9 +33,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** 남의 투표로 글쓴이가 받는 포인트(공유 유입 +2, 10표 달성 +10)와 공유 메신저 */
+/** 남의 투표로 글쓴이가 받는 포인트(공유 유입 +2, 10표 달성 +10)와 공유 메신저. 모두 투표 커밋 뒤 비동기로 준다. */
 @Import({TestcontainersConfiguration.class, MutableClockConfig.class})
 @SpringBootTest
 class AuthorRewardTest {
@@ -67,6 +69,9 @@ class AuthorRewardTest {
 
     @Autowired
     AiVerdictRepository verdicts;
+
+    @Autowired
+    ThreadPoolTaskExecutor applicationTaskExecutor;
 
     PointFixture fixture;
     Member author;
@@ -104,6 +109,7 @@ class AuthorRewardTest {
 
         anonymousVote(poll, ref);
 
+        awaitRewards();
         assertThat(fixture.points(author.id(), "SHARE_INFLOW")).isEqualTo(2);
     }
 
@@ -115,6 +121,7 @@ class AuthorRewardTest {
         anonymousVote(poll, null);
         anonymousVote(poll, otherRef);
 
+        awaitRewards();
         assertThat(fixture.points(author.id(), "SHARE_INFLOW")).isZero();
     }
 
@@ -130,6 +137,7 @@ class AuthorRewardTest {
         long otherDevice = fixture.device();
         votes.submit(second.slug(), new AuthenticatedMember(sharer.id(), otherDevice), otherDevice, request(secondRef));
 
+        awaitRewards();
         assertThat(fixture.points(author.id(), "SHARE_INFLOW")).isZero();
         assertThat(fixture.events(sharer.id(), "SHARE_INFLOW")).isZero();
     }
@@ -142,19 +150,21 @@ class AuthorRewardTest {
             anonymousVote(poll, ref);
         }
 
+        awaitRewards();
         assertThat(fixture.points(author.id(), "SHARE_INFLOW")).isEqualTo(20);
     }
 
     @Test
-    void 로그인_공유자의_링크_유입이_여러_사연_합쳐_10표가_되면_공유_메신저를_주고_익명_투표자도_센다() throws Exception {
+    void 로그인_공유자의_링크_유입이_여러_사연_합쳐_10표가_되면_공유_메신저를_주고_익명_투표자도_센다() {
         Member sharer = fixture.member(true, DAY_1);
         String ref = fixture.shareLink(poll.id(), sharer.id(), sharer.deviceId());
         fixture.priorEvents(sharer.id(), "SHARE_INFLOW", 9);
 
         anonymousVote(poll, ref);
 
-        // 공유 메신저는 커밋 뒤 비동기로 준다.
-        awaitBadge(sharer.id(), 25L);
+        awaitRewards();
+        assertThat(fixture.events(sharer.id(), "SHARE_INFLOW")).isEqualTo(10);
+        assertThat(fixture.badges(sharer.id())).contains(25L);
     }
 
     @Test
@@ -167,6 +177,7 @@ class AuthorRewardTest {
         loginVote(voter, poll, null);
         anonymousVote(poll, null);
 
+        awaitRewards();
         assertThat(fixture.points(author.id(), "POLL_VOTES_10")).isEqualTo(10);
         assertThat(fixture.rows(author.id(), "POLL_VOTES_10")).isEqualTo(1);
     }
@@ -185,6 +196,7 @@ class AuthorRewardTest {
             return null;
         });
 
+        awaitRewards();
         assertThat(fixture.rows(author.id(), "SHARE_INFLOW")).isEqualTo(10);
         assertThat(fixture.rows(author.id(), "POLL_VOTES_10")).isEqualTo(1);
     }
@@ -207,34 +219,76 @@ class AuthorRewardTest {
             right.add(r);
             leftPolls.add(lp);
             rightPolls.add(rp);
-            leftRefs.add(fixture.shareLink(lp.id(), null, fixture.device()));
-            rightRefs.add(fixture.shareLink(rp.id(), null, fixture.device()));
+            // 서로가 서로의 사연을 공유한 링크로 들어온다.
+            leftRefs.add(fixture.shareLink(lp.id(), r.id(), r.deviceId()));
+            rightRefs.add(fixture.shareLink(rp.id(), l.id(), l.deviceId()));
         }
         var next = new java.util.concurrent.atomic.AtomicInteger();
 
         concurrently(pairs * 2, () -> {
             int n = next.getAndIncrement();
             int i = n / 2;
+            Member voter = fixture.member(true, DAY_1);
             if (n % 2 == 0) {
-                loginVote(left.get(i), rightPolls.get(i), rightRefs.get(i));
+                loginVote(voter, rightPolls.get(i), rightRefs.get(i));
             } else {
-                loginVote(right.get(i), leftPolls.get(i), leftRefs.get(i));
+                loginVote(voter, leftPolls.get(i), leftRefs.get(i));
             }
             return null;
         });
 
+        awaitRewards();
         for (int i = 0; i < pairs; i++) {
             assertThat(fixture.points(left.get(i).id(), "SHARE_INFLOW")).isEqualTo(2);
             assertThat(fixture.points(right.get(i).id(), "SHARE_INFLOW")).isEqualTo(2);
+            assertThat(fixture.events(left.get(i).id(), "SHARE_INFLOW")).isEqualTo(1);
+            assertThat(fixture.events(right.get(i).id(), "SHARE_INFLOW")).isEqualTo(1);
         }
     }
 
-    private void awaitBadge(long memberId, long badgeId) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (!fixture.badges(memberId).contains(badgeId) && System.nanoTime() < deadline) {
-            Thread.sleep(50);
+    @Test
+    void 글쓴이_회원_행이_잠겨_있어도_투표는_기다리지_않고_보상은_잠금이_풀린_뒤_준다() throws Exception {
+        // 사연 수정이 사연 → 글쓴이 순으로 잠그는 동안 첫 투표가 들어오는 상황. 투표가 글쓴이 행을 기다리면 서로 막힌다.
+        Member voter = fixture.member(true, DAY_1);
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+                db.queryForObject("SELECT id FROM member WHERE id = ? FOR UPDATE", Long.class, author.id());
+                locked.countDown();
+                try {
+                    release.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+            try {
+                String ref = fixture.shareLink(poll.id(), null, fixture.device());
+                assertTimeoutPreemptively(Duration.ofSeconds(10), () -> loginVote(voter, poll, ref));
+            } finally {
+                release.countDown();
+            }
+            holder.get(30, TimeUnit.SECONDS);
         }
-        assertThat(fixture.badges(memberId)).contains(badgeId);
+
+        awaitRewards();
+        assertThat(fixture.points(author.id(), "SHARE_INFLOW")).isEqualTo(2);
+    }
+
+    /** 커밋 뒤 비동기로 넘긴 보상 처리가 모두 끝날 때까지 기다린다. */
+    private void awaitRewards() {
+        var executor = applicationTaskExecutor.getThreadPoolExecutor();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (executor.getCompletedTaskCount() < executor.getTaskCount() && System.nanoTime() < deadline) {
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        assertThat(executor.getCompletedTaskCount()).isEqualTo(executor.getTaskCount());
     }
 
     private static <T> List<T> concurrently(int threads, Callable<T> action) throws Exception {

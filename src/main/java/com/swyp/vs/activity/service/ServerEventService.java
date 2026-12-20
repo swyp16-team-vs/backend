@@ -126,6 +126,11 @@ public class ServerEventService implements ServerEventLog {
     }
 
     @Override
+    public boolean hasLinkedVote(long memberId) {
+        return events.existsByIdempotencyKey(ServerEvent.firstVoteLinkKey(memberId));
+    }
+
+    @Override
     public Optional<Long> findLinkedVoteId(long memberId) {
         return events.findVoteIdByMemberIdAndEventType(memberId, ServerEvent.FIRST_VOTE_LINKED);
     }

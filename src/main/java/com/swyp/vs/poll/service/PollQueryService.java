@@ -86,7 +86,8 @@ public class PollQueryService implements PollQuery {
                         poll.getFinalizedAt() != null,
                         findReadyAiVerdict(pollId)
                                 .map(AiVerdictSummary::decisionValue)
-                                .orElse(null)));
+                                .orElse(null),
+                        poll.getAuthorId()));
     }
 
     @Override

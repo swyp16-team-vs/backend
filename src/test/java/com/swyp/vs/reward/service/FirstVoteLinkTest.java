@@ -110,7 +110,8 @@ class FirstVoteLinkTest {
 
     private void link(Member member, long deviceId, Instant loginCompletedAt) {
         clock.set(loginCompletedAt);
-        tx.executeWithoutResult(status -> credit.linkEligibleVote(member.id(), deviceId, loginCompletedAt));
+        // 로그인 트랜잭션이 커밋된 뒤 부르는 것과 같이 바깥 트랜잭션 없이 부른다.
+        credit.linkEligibleVote(member.id(), deviceId, loginCompletedAt);
     }
 
     private Long voteMember(TestPoll poll, long deviceId) {
@@ -260,7 +261,7 @@ class FirstVoteLinkTest {
                 futures.add(pool.submit(() -> {
                     ready.countDown();
                     start.await();
-                    tx.executeWithoutResult(status -> credit.linkEligibleVote(member.id(), device, login));
+                    credit.linkEligibleVote(member.id(), device, login);
                     return null;
                 }));
             }
@@ -274,5 +275,36 @@ class FirstVoteLinkTest {
         int linked = (voteMember(first, phone) == null ? 0 : 1) + (voteMember(second, laptop) == null ? 0 : 1);
         assertThat(linked).isEqualTo(1);
         assertThat(fixture.points(member.id(), "FIRST_VOTE")).isEqualTo(30);
+    }
+
+    @Test
+    void 연결한_사연이_지워져_투표_id가_비어도_다시_연결하지_않는다() {
+        Member member = fixture.member(true, DAY_1);
+        anonymousVote(poll(), member.deviceId(), DAY_1);
+        link(member, member.deviceId(), DAY_1.plusSeconds(60));
+        // 사연이 파기되면 FK(ON DELETE SET NULL)로 연결 이벤트의 vote_id가 비워진다.
+        db.update(
+                "UPDATE server_event SET vote_id = NULL WHERE member_id = ? AND event_type = 'FIRST_VOTE_LINKED'",
+                member.id());
+        long newDevice = fixture.device();
+        TestPoll next = poll();
+        anonymousVote(next, newDevice, DAY_1.plus(Duration.ofHours(1)));
+
+        link(member, newDevice, DAY_1.plus(Duration.ofHours(1)).plusSeconds(60));
+
+        assertThat(voteMember(next, newDevice)).isNull();
+        assertThat(fixture.points(member.id(), "FIRST_VOTE")).isEqualTo(30);
+    }
+
+    @Test
+    void 글쓴이_계정이면_다른_기기에서_한_자기_사연의_익명_투표를_연결하지_않는다() {
+        TestPoll own = fixture.poll(author, DAY_1.minus(Duration.ofHours(1)));
+        long otherDevice = fixture.device();
+        anonymousVote(own, otherDevice, DAY_1);
+
+        link(author, otherDevice, DAY_1.plusSeconds(60));
+
+        assertThat(voteMember(own, otherDevice)).isNull();
+        assertThat(fixture.points(author.id(), "VOTE")).isZero();
     }
 }

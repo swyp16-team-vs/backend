@@ -13,12 +13,13 @@ import com.swyp.vs.vote.repository.VoteRepository;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 기기의 최초 투표가 익명이고 투표 뒤 정해진 시간 안에 로그인하면 그 투표를 계정에 연결하고 판결 포인트를 소급한다.
- * 회원 행을 잠가 같은 계정의 동시 로그인을 직렬화하고, 연결 이벤트의 멱등 키로 계정당 한 번만 연결한다.
+ * 로그인 트랜잭션이 커밋된 뒤 별도 트랜잭션에서 실행해, 실패해도 로그인은 유지된다. 회원 행을 먼저 잠가 같은 계정의 동시 로그인을
+ * 직렬화하고, 잠금 뒤 읽으므로 앞선 로그인이 커밋한 연결을 본다. 연결 이벤트의 멱등 키로 계정당 한 번만 연결한다.
  * 두 계정이 같은 기기에서 동시에 로그인해도 member_id IS NULL 조건부 UPDATE로 한 계정만 연결된다.
  */
 @Service
@@ -36,7 +37,7 @@ class FirstVoteLinkService implements FirstVoteCredit {
     private final FirstVoteLinkProperties properties;
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void linkEligibleVote(long memberId, long deviceId, Instant loginCompletedAt) {
         if (!members.lockForSessionChange(memberId)) {
             return;
@@ -45,12 +46,15 @@ class FirstVoteLinkService implements FirstVoteCredit {
         if (vote == null
                 || vote.getMemberId() != null
                 || vote.getCreatedAt().plus(properties.window()).isBefore(loginCompletedAt)
-                || serverEvents.findLinkedVoteId(memberId).isPresent()
+                || serverEvents.hasLinkedVote(memberId)
                 || votes.existsByPollIdAndMemberId(vote.getPollId(), memberId)) {
             return;
         }
         var poll = polls.findFinalizationTarget(vote.getPollId()).orElse(null);
-        if (poll == null || votes.linkMember(vote.getId(), memberId) != 1) {
+        // 글쓴이는 자기 사연에 투표할 수 없으므로 다른 기기의 익명 투표도 연결하지 않는다.
+        if (poll == null
+                || Long.valueOf(memberId).equals(poll.authorId())
+                || votes.linkMember(vote.getId(), memberId) != 1) {
             return;
         }
         serverEvents.recordFirstVoteLinked(memberId, vote.getId(), vote.getPollId(), loginCompletedAt);

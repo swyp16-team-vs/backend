@@ -57,9 +57,15 @@ public interface PollQuery {
     /**
      * @param finalized 이미 마감 처리했는지
      * @param aiDecisionValue READY인 AI 판결이 없으면 null
+     * @param authorId 글쓴이가 탈퇴했으면 null
      */
     record FinalizationTarget(
-            long pollId, boolean isPublic, String category, boolean finalized, Integer aiDecisionValue) {}
+            long pollId,
+            boolean isPublic,
+            String category,
+            boolean finalized,
+            Integer aiDecisionValue,
+            Long authorId) {}
 
     record VotePoll(PollSummary summary, String slug, String title, String category, String optionA, String optionB) {}
 }

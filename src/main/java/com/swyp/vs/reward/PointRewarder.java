@@ -20,11 +20,11 @@ public interface PointRewarder {
 
     /**
      * 공유 링크 유입 투표의 글쓴이 포인트. 사연당 지급 건수가 상한보다 적을 때만 준다.
-     * 투표 트랜잭션에서 사연 행과 글쓴이 회원 행을 잠근 뒤 부른다.
+     * 같은 사연의 유입은 모두 한 글쓴이에게 가므로 글쓴이 회원 행을 잠근 뒤 부르면 상한이 지켜진다.
      */
     int rewardShareInflow(long authorId, long pollId, long sourceEventId, Instant now);
 
-    /** 사연이 처음 기준 표에 닿았으면 글쓴이에게 적립한다. 투표 트랜잭션에서 사연 행과 글쓴이 회원 행을 잠근 뒤 부른다. */
+    /** 사연이 처음 기준 표에 닿았으면 글쓴이에게 적립한다. 글쓴이 회원 행을 잠근 뒤 부른다. */
     int rewardPollVotes(long authorId, long pollId, long totalVotes, Instant now);
 
     /**
