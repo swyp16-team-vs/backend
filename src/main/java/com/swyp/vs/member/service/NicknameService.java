@@ -9,6 +9,7 @@ import com.swyp.vs.member.dto.response.IssueNicknameCandidateResponse;
 import com.swyp.vs.member.exception.MemberErrorCode;
 import com.swyp.vs.member.repository.MemberRepository;
 import com.swyp.vs.member.repository.NicknameWordRepository;
+import java.sql.SQLException;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataAccessException;
@@ -20,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class NicknameService {
+
+    private static final int MYSQL_DEADLOCK = 1213;
 
     private final NicknameGenerator nicknameGenerator;
     private final MemberRepository memberRepository;
@@ -68,13 +71,18 @@ public class NicknameService {
 
         } catch (DataIntegrityViolationException e) {
             if (isNicknameDuplicate(e)) {
-                throw new BusinessException(MemberErrorCode.MEMBER_NICKNAME_ALREADY_IN_USE);
+                throw new BusinessException(MemberErrorCode.MEMBER_NICKNAME_ALREADY_IN_USE, e);
             }
 
-            throw new BusinessException(MemberErrorCode.MEMBER_NICKNAME_CONFIRMATION_UNAVAILABLE);
+            throw new BusinessException(MemberErrorCode.MEMBER_NICKNAME_CONFIRMATION_UNAVAILABLE, e);
 
         } catch (DataAccessException e) {
-            throw new BusinessException(MemberErrorCode.MEMBER_NICKNAME_CONFIRMATION_UNAVAILABLE);
+            // 같은 닉네임을 동시에 저장하면 유니크 인덱스에서 데드락이 날 수 있어 중복과 같게 응답한다.
+            if (isDeadlock(e)) {
+                throw new BusinessException(MemberErrorCode.MEMBER_NICKNAME_ALREADY_IN_USE, e);
+            }
+
+            throw new BusinessException(MemberErrorCode.MEMBER_NICKNAME_CONFIRMATION_UNAVAILABLE, e);
         }
     }
 
@@ -103,6 +111,23 @@ public class NicknameService {
                 return constraintName != null
                         && (constraintName.equals("uk_member_nickname")
                                 || constraintName.endsWith(".uk_member_nickname"));
+            }
+
+            cause = cause.getCause();
+        }
+
+        return false;
+    }
+
+    /**
+     * MySQL 데드락(오류 코드 1213)인지 확인한다.
+     */
+    private boolean isDeadlock(DataAccessException exception) {
+        Throwable cause = exception;
+
+        while (cause != null) {
+            if (cause instanceof SQLException sql && sql.getErrorCode() == MYSQL_DEADLOCK) {
+                return true;
             }
 
             cause = cause.getCause();
