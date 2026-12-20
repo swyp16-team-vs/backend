@@ -32,6 +32,7 @@ import com.swyp.vs.poll.dto.request.CreatePollRequest;
 import com.swyp.vs.poll.dto.request.CreatePollRequest.ReasonOptionInput;
 import com.swyp.vs.poll.dto.response.CreatePollResponse;
 import com.swyp.vs.poll.exception.PollErrorCode;
+import com.swyp.vs.reward.UnlockedBadge;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -108,7 +109,8 @@ class PollCreateServiceTest {
         // 보상 연결 뒤로 첫 등록은 첫 사연 +50과 일반 등록 +20을 받는다. 레벨 2는 100점부터라 오르지 않는다.
         assertThat(response.reward().earnedPoints()).isEqualTo(70);
         assertThat(response.reward().levelUp()).isFalse();
-        assertThat(response.reward().unlockedBadges()).isEmpty();
+        // 뱃지 연결 뒤로 첫 등록은 첫 사연 뱃지를 해금한다.
+        assertThat(response.reward().unlockedBadges()).containsExactly(new UnlockedBadge(2, "첫 사연"));
         assertThat(count("poll")).isEqualTo(1);
         assertThat(count("ai_verdict")).isEqualTo(1);
         assertThat(count("server_event")).isEqualTo(1);

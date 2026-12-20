@@ -8,9 +8,14 @@ import com.swyp.vs.poll.dto.response.ShareTokenResponse;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.repository.PollRepository;
 import com.swyp.vs.poll.repository.ShareLinkRepository;
+import com.swyp.vs.reward.BadgeAwarder;
+import com.swyp.vs.reward.UnlockedBadge;
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,49 +30,68 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class ShareTokenService {
 
+    private static final Logger log = LoggerFactory.getLogger(ShareTokenService.class);
+
     private final PollRepository polls;
     private final ShareLinkRepository shareLinks;
     private final TransactionTemplate transaction;
     private final Clock clock;
+    private final BadgeAwarder badges;
 
     /**
      * @param memberId 로그인 공유자면 회원 id, 아니면 null
      * @param deviceId 공유자 기기 id
      */
     public ShareTokenResponse issue(String slug, Long memberId, long deviceId) {
-        String token;
+        Issued issued;
         try {
-            token = transaction.execute(status -> issueOnce(slug, memberId, deviceId));
+            issued = transaction.execute(status -> issueOnce(slug, memberId, deviceId));
         } catch (DataIntegrityViolationException e) {
-            token = transaction.execute(status -> issueOnce(slug, memberId, deviceId));
+            issued = transaction.execute(status -> issueOnce(slug, memberId, deviceId));
         }
-        // 첫 공유 뱃지는 리워드 구현 후 처리한다. 그전까지는 빈 배열이다.
-        return ShareTokenResponse.withoutBadges(token);
+        if (!issued.linkedToMember()) {
+            return ShareTokenResponse.withoutBadges(issued.token());
+        }
+        return new ShareTokenResponse(issued.token(), awardFirstShare(memberId));
     }
 
-    private String issueOnce(String slug, Long memberId, long deviceId) {
+    /** 발급은 커밋된 뒤라 뱃지 처리가 실패해도 토큰은 그대로 돌려준다. */
+    private List<UnlockedBadge> awardFirstShare(long memberId) {
+        try {
+            return badges.awardFirstShare(memberId);
+        } catch (RuntimeException e) {
+            log.warn("first share badge failed", e);
+            return List.of();
+        }
+    }
+
+    /** @param linkedToMember 이번 요청으로 토큰이 회원에게 처음 연결됐는지 (새 발급 또는 기기 토큰에 회원 연결) */
+    private record Issued(String token, boolean linkedToMember) {}
+
+    private Issued issueOnce(String slug, Long memberId, long deviceId) {
         long pollId = getSharablePoll(slug).getId();
 
         if (memberId != null) {
             Optional<ShareLink> byMember = shareLinks.findByPollIdAndSharerMemberId(pollId, memberId);
             if (byMember.isPresent()) {
-                return byMember.get().getToken();
+                return new Issued(byMember.get().getToken(), false);
             }
         }
 
         Optional<ShareLink> byDevice = shareLinks.findByPollIdAndSharerDeviceId(pollId, deviceId);
         if (byDevice.isPresent()) {
             ShareLink link = byDevice.get();
-            if (memberId != null && link.getSharerMemberId() == null) {
-                // 이미 다른 회원이 먼저 연결했으면 0건이 바뀌고, 토큰은 그대로 돌려준다.
-                shareLinks.linkMember(link.getId(), memberId);
-            }
-            return link.getToken();
+            // 이미 다른 회원이 먼저 연결했으면 0건이 바뀌고, 토큰은 그대로 돌려준다.
+            boolean linked = memberId != null
+                    && link.getSharerMemberId() == null
+                    && shareLinks.linkMember(link.getId(), memberId) == 1;
+            return new Issued(link.getToken(), linked);
         }
 
-        return shareLinks
+        String token = shareLinks
                 .saveAndFlush(ShareLink.create(pollId, deviceId, memberId, clock.instant()))
                 .getToken();
+        return new Issued(token, memberId != null);
     }
 
     private Poll getSharablePoll(String slug) {
