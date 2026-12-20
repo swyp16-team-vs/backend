@@ -19,6 +19,15 @@ public interface PointRewarder {
     int rewardVote(VoteFacts facts, Instant now);
 
     /**
+     * 공유 링크 유입 투표의 글쓴이 포인트. 사연당 지급 건수가 상한보다 적을 때만 준다.
+     * 같은 사연의 유입은 모두 한 글쓴이에게 가므로 글쓴이 회원 행을 잠근 뒤 부르면 상한이 지켜진다.
+     */
+    int rewardShareInflow(long authorId, long pollId, long sourceEventId, Instant now);
+
+    /** 사연이 처음 기준 표에 닿았으면 글쓴이에게 적립한다. 글쓴이 회원 행을 잠근 뒤 부른다. */
+    int rewardPollVotes(long authorId, long pollId, long totalVotes, Instant now);
+
+    /**
      * @param dailyOrdinal 오늘(KST) 이 회원의 몇 번째 투표인지 (이번 투표 포함)
      * @param recentVoteTimes 이 회원의 최근 투표 시각, 최신순이며 이번 투표를 포함한다 (연속 판결 판정용)
      */

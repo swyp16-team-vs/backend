@@ -2,6 +2,7 @@ package com.swyp.vs.auth.service;
 
 import static com.swyp.vs.auth.exception.AuthErrorCode.*;
 
+import com.swyp.vs.auth.FirstVoteCredit;
 import com.swyp.vs.auth.config.AuthProperties;
 import com.swyp.vs.auth.config.KakaoAuthProperties;
 import com.swyp.vs.auth.domain.OauthLoginAttempt;
@@ -11,7 +12,6 @@ import com.swyp.vs.auth.exception.AuthErrorCode;
 import com.swyp.vs.auth.repository.OauthLoginAttemptRepository;
 import com.swyp.vs.auth.service.cookies.RefreshTokenService;
 import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
-import com.swyp.vs.auth.service.oauth.FirstVoteCredit;
 import com.swyp.vs.auth.service.oauth.KakaoClient;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.member.MemberQuery;
@@ -28,8 +28,11 @@ import java.util.Base64;
 import java.util.EnumMap;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -40,6 +43,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class KakaoAuthService {
 
     // returnTo 허용목록(서비스 내부 경로인지 확인)
+    private static final Logger log = LoggerFactory.getLogger(KakaoAuthService.class);
     private static final Pattern RETURN_PATH = Pattern.compile("/|/polls(?:/new|/[A-Za-z0-9_-]+/result)?");
     private static final Pattern OPAQUE_TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
 
@@ -144,7 +148,8 @@ public class KakaoAuthService {
 
         // 신규 사용자는 가입 화면으로 보내고
         // 기존 회원은 로그인 처리한다.
-        return transaction.execute(status -> {
+        var pendingLink = new AtomicReference<PendingLink>();
+        CallbackResult result = transaction.execute(status -> {
             Instant now = clock.instant();
             var member = members.findByKakaoSubject(subject);
 
@@ -161,10 +166,12 @@ public class KakaoAuthService {
             // 기존 회원
             long memberId = member.get().id();
             long deviceId = visitors.findOrCreate(visitorId);
-            String refreshToken = refreshTokens.issueInitial(memberId, deviceId, now); // 첫판결
-            firstVoteCredit.ifAvailable(credit -> credit.linkEligibleVote(memberId, deviceId, now));
+            String refreshToken = refreshTokens.issueInitial(memberId, deviceId, now);
+            pendingLink.set(new PendingLink(memberId, deviceId, now));
             return new CallbackResult(returnTo, "refresh_token", refreshToken, settings.refreshTtl());
         });
+        linkFirstVote(pendingLink.get());
+        return result;
     }
 
     /**
@@ -179,9 +186,10 @@ public class KakaoAuthService {
         byte[] signupDigest = digest(signupToken);
         byte[] visitorDigest = digest(visitorId);
 
+        var pendingLink = new AtomicReference<PendingLink>();
+        SignupResult result;
         try {
-
-            return transaction.execute(status -> {
+            result = transaction.execute(status -> {
                 Instant now = clock.instant();
                 // kakao_signup 토큰 소비 처리
                 if (attempts.consumeSignupToken(signupDigest, visitorDigest, now) != 1) {
@@ -209,8 +217,8 @@ public class KakaoAuthService {
                 attendances.attendOnSignup(member.id(), deviceId, eligible);
                 String refreshToken = refreshTokens.issueInitial(member.id(), deviceId, now);
                 String accessToken = accessTokens.issue(member.id(), deviceId, now);
-                // 비회원 첫판결을 회원 계정에 연결
-                firstVoteCredit.ifAvailable(credit -> credit.linkEligibleVote(member.id(), deviceId, now));
+                // 비회원 첫판결은 가입이 커밋된 뒤 연결한다.
+                pendingLink.set(new PendingLink(member.id(), deviceId, now));
 
                 // 발급한 access, refresh token 과 returnTo, nickname 을 결과로 반환한다.
                 var body = new KakaoSignupResponse(attempt.getReturnTo(), member.nickname(), accessToken);
@@ -226,6 +234,23 @@ public class KakaoAuthService {
                 throw rejected(AUTH_ACCOUNT_ALREADY_EXISTS);
             }
             throw rejected(AUTH_SIGNUP_TEMPORARILY_UNAVAILABLE);
+        }
+        linkFirstVote(pendingLink.get());
+        return result;
+    }
+
+    private record PendingLink(long memberId, long deviceId, Instant loginCompletedAt) {}
+
+    // 연결은 보너스일 뿐이라 실패해도 이미 커밋된 로그인을 되돌리지 않는다.
+    private void linkFirstVote(PendingLink link) {
+        if (link == null) {
+            return;
+        }
+        try {
+            firstVoteCredit.ifAvailable(
+                    credit -> credit.linkEligibleVote(link.memberId(), link.deviceId(), link.loginCompletedAt()));
+        } catch (RuntimeException e) {
+            log.warn("first vote link failed", e);
         }
     }
 

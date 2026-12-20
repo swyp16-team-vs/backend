@@ -78,21 +78,26 @@ class PointFixture {
     }
 
     TestPoll poll(Member author, Instant createdAt, Category category) {
+        return poll(author, createdAt, category, JudgeType.BINARY);
+    }
+
+    TestPoll poll(Member author, Instant createdAt, Category category, JudgeType judgeType) {
         return tx.execute(status -> {
             Poll poll = polls.save(Poll.create(
                     author.id(),
                     author.deviceId(),
                     "점심 메뉴",
                     category,
-                    JudgeType.BINARY,
+                    judgeType,
                     "짜장면",
                     "짬뽕",
                     "",
                     PollDuration.WEEK_1,
                     createdAt));
-            String reason = reasons.save(ReasonOption.create(poll, Side.A, "든든해요", false, 1))
+            Side side = judgeType == JudgeType.SCALE ? Side.COMMON : Side.A;
+            String reason = reasons.save(ReasonOption.create(poll, side, "든든해요", false, 1))
                     .getPublicId();
-            String other = reasons.save(ReasonOption.create(poll, Side.A, ReasonOption.OTHER_BODY, false, 2))
+            String other = reasons.save(ReasonOption.create(poll, side, ReasonOption.OTHER_BODY, false, 2))
                     .getPublicId();
             verdicts.save(AiVerdict.pending(poll, createdAt));
             return new TestPoll(poll.getId(), poll.getSlug(), reason, other);
@@ -137,6 +142,67 @@ class PointFixture {
                     opinion,
                     LocalDateTime.ofInstant(at, ZoneOffset.UTC));
         }
+    }
+
+    /** 회원 없는 기기 */
+    long device() {
+        String key = UUID.randomUUID().toString();
+        db.update("INSERT INTO device (visitor_cookie_digest) VALUES (UNHEX(SHA2(?, 256)))", key);
+        return db.queryForObject(
+                "SELECT id FROM device WHERE visitor_cookie_digest = UNHEX(SHA2(?, 256))", Long.class, key);
+    }
+
+    /** 포인트, 이벤트 없이 투표 행만 넣고 id를 반환한다. */
+    long insertVote(long pollId, Long memberId, long deviceId, int decisionValue, Instant at) {
+        db.update(
+                "INSERT INTO vote (member_id, device_id, poll_id, decision_value, input_mode, created_at)"
+                        + " VALUES (?, ?, ?, ?, 'BUTTON', ?)",
+                memberId,
+                deviceId,
+                pollId,
+                decisionValue,
+                LocalDateTime.ofInstant(at, ZoneOffset.UTC));
+        return db.queryForObject(
+                "SELECT id FROM vote WHERE poll_id = ? AND device_id = ?", Long.class, pollId, deviceId);
+    }
+
+    void readyAi(long pollId, int decisionValue) {
+        db.update("""
+                UPDATE ai_verdict SET status = 'READY', decision_value = ?, body = '판결', model = 'test',
+                       prompt_version = 'v1', generated_at = requested_at
+                WHERE poll_id = ?
+                """, decisionValue, pollId);
+    }
+
+    /** 공유 토큰을 만들고 반환한다. */
+    String shareLink(long pollId, Long sharerMemberId, long sharerDeviceId) {
+        String token = UUID.randomUUID().toString().replace("-", "");
+        db.update(
+                "INSERT INTO share_link (poll_id, sharer_device_id, sharer_member_id, token) VALUES (?, ?, ?, ?)",
+                pollId,
+                sharerDeviceId,
+                sharerMemberId,
+                token);
+        return token;
+    }
+
+    /** 앞선 서버 이벤트(마감 결과, 공유 유입 등)를 회원에게 직접 남긴다. 임계값 직전 상태를 빠르게 만든다. */
+    void priorEvents(long memberId, String eventType, int count) {
+        for (int i = 0; i < count; i++) {
+            db.update(
+                    "INSERT INTO server_event (member_id, event_type, idempotency_key) VALUES (?, ?, ?)",
+                    memberId,
+                    eventType,
+                    "test-event:" + UUID.randomUUID());
+        }
+    }
+
+    int events(long memberId, String eventType) {
+        return db.queryForObject(
+                "SELECT COUNT(*) FROM server_event WHERE member_id = ? AND event_type = ?",
+                Integer.class,
+                memberId,
+                eventType);
     }
 
     List<Long> badges(long memberId) {

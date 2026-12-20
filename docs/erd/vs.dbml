@@ -399,7 +399,7 @@ Table server_event {
   device_id bigint [null]
   vote_id bigint [null]
   poll_id bigint [null]
-  event_type varchar(40) [not null]
+  event_type varchar(40) [not null] //POLL_CREATED, POLL_DELETED, ATTENDANCE, VOTE_SUBMITTED, SHARE_INFLOW(member는 공유자), POLL_VOTES_REACHED, FIRST_VOTE_LINKED, 마감 결과 FINALIZED_MAJORITY/MINORITY/TIE/AI_AGREE/AI_DISAGREE
   idempotency_key varchar(191) [not null, unique]
   request_hash binary(32) [null] //요청 본문의 SHA-256. 같은 멱등 키를 다른 본문으로 재사용하면 422 COMMON_IDEMPOTENCY_KEY_REUSED
   category varchar(40) [null] //사연 파기 후에도 판정할 수 있게 남기는 값

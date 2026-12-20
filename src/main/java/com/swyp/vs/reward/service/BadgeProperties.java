@@ -23,4 +23,10 @@ public record BadgeProperties(
         @Positive int dawnVotes,
         @Positive @Max(24) int dawnEndHour,
         @Positive int popularPollVotes,
-        @Positive int polls) {}
+        @Positive int polls,
+        @Positive int majorityVotes,
+        @Positive int minorityVotes,
+        @Positive int tieVotes,
+        @Positive int aiAgreeVotes,
+        @Positive int aiDisagreeVotes,
+        @Positive int shareInflowVotes) {}

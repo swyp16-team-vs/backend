@@ -11,6 +11,7 @@ import com.swyp.vs.poll.PollQuery.ReasonOptionSummary;
 import com.swyp.vs.poll.PollQuery.VotePoll;
 import com.swyp.vs.poll.PollSummary;
 import com.swyp.vs.poll.ShareLinkQuery;
+import com.swyp.vs.poll.ShareLinkQuery.Attribution;
 import com.swyp.vs.vote.domain.OtherOpinion;
 import com.swyp.vs.vote.domain.Vote;
 import com.swyp.vs.vote.domain.VoteReasonOption;
@@ -57,6 +58,7 @@ public class VoteSubmissionService {
 
         // 포인트 순번과 첫 판결은 회원 단위로 세므로 같은 회원의 투표를 직렬화한다. 투표 INSERT의 FK 잠금보다 먼저, 사연 잠금보다 먼저 잡아
         // 회원 → 사연 순서를 지킨다. 투표 시각도 잠금 뒤에 정해져 순번과 시각 순서가 어긋나지 않는다.
+        // 글쓴이와 공유자 행은 잠그지 않는다. 사연 수정이 사연 → 글쓴이 순으로 잠그므로, 여기서 글쓴이를 먼저 잡으면 서로 막힌다.
         if (memberId != null && !members.lockForSessionChange(memberId)) {
             throw new IllegalStateException("회원이 없습니다.");
         }
@@ -69,10 +71,9 @@ public class VoteSubmissionService {
         List<ReasonOptionSummary> pollReasons = pollQuery.findReasonOptions(poll.id());
         var selection = selectionValidator.validate(poll.judgeType(), request, pollReasons);
 
-        Long shareLinkId = shareLinkQuery
-                .findAttribution(poll.id(), request.ref())
-                .map(ShareLinkQuery.Attribution::shareLinkId)
-                .orElse(null);
+        Attribution attribution =
+                shareLinkQuery.findAttribution(poll.id(), request.ref()).orElse(null);
+        Long shareLinkId = attribution == null ? null : attribution.shareLinkId();
 
         Vote vote = voteRepository.save(Vote.create(
                 memberId,
@@ -106,6 +107,16 @@ public class VoteSubmissionService {
         MyVoteResponse myVote = MyVoteResponse.from(selection.decisionValue(), selection.selectedReasons());
 
         VoteResultResponse result = voteResultReader.read(votePoll, pollReasons, myVote, now);
+        boolean shareInflow = attribution != null && !attribution.isSharer(memberId, deviceId);
+        events.publishEvent(new AuthorRewardRequested(
+                vote.getId(),
+                poll.id(),
+                deviceId,
+                now,
+                poll.authorId(),
+                shareInflow ? attribution.sharerMemberId() : null,
+                shareInflow,
+                result.totalVotes()));
         if (poll.authorId() != null) {
             events.publishEvent(new PollVoteCounted(poll.authorId(), result.totalVotes()));
         }

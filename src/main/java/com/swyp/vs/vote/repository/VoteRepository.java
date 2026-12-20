@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -37,13 +38,33 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
     /** 포인트 순번용: 회원의 오늘(KST) 투표 수 */
     long countByMemberIdAndCreatedAtGreaterThanEqual(long memberId, Instant from);
 
-    /** 연속 판결 판정용: 회원의 최근 투표 시각, 최신순 */
+    /** 연속 판결 판정용: 회원의 최근 투표, 최신순 */
     @Query("""
-        select v.createdAt from Vote v
+        select v.id as id, v.createdAt as createdAt from Vote v
         where v.memberId = :memberId
         order by v.createdAt desc, v.id desc
         """)
-    List<Instant> findRecentCreatedAt(@Param("memberId") long memberId, Limit limit);
+    List<RecentVote> findRecentVotes(@Param("memberId") long memberId, Limit limit);
+
+    interface RecentVote {
+        Long getId();
+
+        Instant getCreatedAt();
+    }
+
+    /** 마감 판정용: 사연의 모든 투표 */
+    List<Vote> findByPollIdOrderByIdAsc(long pollId);
+
+    /** 익명 첫 판결 연결용: 기기의 최초 투표 (idx_vote_device_first) */
+    Optional<Vote> findFirstByDeviceIdOrderByCreatedAtAscIdAsc(long deviceId);
+
+    /** 하루 순번용: 회원의 [from, to] 투표 수 */
+    long countByMemberIdAndCreatedAtBetween(long memberId, Instant from, Instant to);
+
+    /** 익명 투표를 회원에게 연결한다. 이미 회원이 있으면 바꾸지 않는다. */
+    @Modifying(flushAutomatically = true)
+    @Query("update Vote v set v.memberId = :memberId where v.id = :voteId and v.memberId is null")
+    int linkMember(@Param("voteId") long voteId, @Param("memberId") long memberId);
 
     /**해당 device 로 사연에 투표한 적 있는지**/
     boolean existsByPollIdAndDeviceId(Long pollId, Long deviceId);
