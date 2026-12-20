@@ -40,12 +40,19 @@ public class Point {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public Point(Long memberId, Long pollId, long sourceEventId, PointAction action, int delta, Instant now) {
+    @Column(name = "is_toasted", nullable = false)
+    private boolean toasted;
+
+    /** @param shown 호출한 쪽이 응답으로 적립을 이미 보여줬으면 true. 토스트 수령 대상에서 뺀다 */
+    public Point(
+            Long memberId, Long pollId, long sourceEventId, PointAction action, int delta, boolean shown, Instant now) {
         this.memberId = memberId;
         this.pollId = pollId;
         this.sourceEventId = sourceEventId;
         this.actionType = action.name();
         this.delta = delta;
         this.createdAt = now;
+        // 회수 같은 마이너스 행은 적립 토스트로 보여주지 않는다.
+        this.toasted = shown || delta <= 0;
     }
 }
