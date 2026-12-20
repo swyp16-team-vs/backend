@@ -9,7 +9,7 @@ import java.util.Map;
 public record HumanResultResponse(
         Map<String, Integer> result, // A=4, B=6 (점수 비율)
         Map<String, Long> sideCounts, // A=2, B=2 NEUTRAL=0 (A, B 편의 사람수)
-        Map<String, Double> sidePercentages, // A=50, B=50, NEUTRAL=0 (A, B편 사람수 비율)
+        Map<String, Double> sidePercentages, // A=75, B=25 (중립 제외 A+B 기준), NEUTRAL=20 (전체 대비)
         long[] distribution) {
 
     /** countsByScore의 인덱스는 0~10점, 각 값은 해당 점수의 득표 수. */
@@ -54,14 +54,19 @@ public record HumanResultResponse(
         return new HumanResultResponse(
                 Map.of("A", ratio.a(), "B", ratio.b()),
                 Map.of("A", a, "B", b, "NEUTRAL", neutral),
+                // A, B 비율은 중립(5점)을 빼고 A쪽, B쪽 표로만 나눈다(F-07). 중립은 전체 참여자 대비로 따로 보여 준다.
                 Map.of(
-                        "A", percentage(a, totalVotes),
-                        "B", percentage(b, totalVotes),
+                        "A", percentage(a, a + b),
+                        "B", percentage(b, a + b),
                         "NEUTRAL", percentage(neutral, totalVotes)),
                 counts.clone());
     }
 
+    /** 분모가 0이면(모두 중립) 0이다. */
     private static double percentage(long count, long totalVotes) {
+        if (totalVotes == 0) {
+            return 0;
+        }
         return Math.round(1000.0 * count / totalVotes) / 10.0;
     }
 }
