@@ -29,6 +29,6 @@ public class PollPassService {
                 .param("pollId", pollId)
                 .param("lastPassedAt", LocalDateTime.ofInstant(target.checkedAt(), ZoneOffset.UTC))
                 .update();
-        serverEvents.recordPass(memberId, deviceId, pollId, target.poll().category(), target.checkedAt());
+        serverEvents.recordPass(deviceId, pollId, target.poll().category(), target.checkedAt());
     }
 }

@@ -31,8 +31,11 @@ public interface ServerEventLog {
     /** 로그인 여부와 관계없이 투표마다 지표용 이벤트를 한 건 기록한다. 호출하는 쪽의 트랜잭션에 참여한다. */
     void recordVoteCast(VoteCast vote, Instant now);
 
-    /** 패스를 기기와 사연당 한 건 기록한다. 이미 있으면 아무것도 하지 않는다. 호출하는 쪽의 트랜잭션에 참여한다. */
-    void recordPass(Long memberId, long deviceId, long pollId, String category, Instant now);
+    /**
+     * 패스를 기기와 사연당 한 건 기록한다. 이미 있으면 아무것도 하지 않는다. 호출하는 쪽의 트랜잭션에 참여한다.
+     * 회원은 남기지 않는다. 사연을 잠근 채 회원 FK를 검사하면 회원을 먼저 잠그는 투표와 교착할 수 있다.
+     */
+    void recordPass(long deviceId, long pollId, String category, Instant now);
 
     /** 사연 삭제를 기록하고 이벤트 id를 반환한다. 호출하는 쪽의 트랜잭션에 참여한다. */
     long recordPollDeleted(long memberId, long pollId, Instant now);
