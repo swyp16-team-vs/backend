@@ -75,9 +75,10 @@ public class PollCreateService {
                                     registered.poll(),
                                     registered.aiVerdictStatus(),
                                     check.privacyWarning(),
-                                    RewardResponse.of(
+                                    new RewardResponse(
                                             registered.reward().earnedPoints(),
-                                            registered.reward().levelUp())),
+                                            registered.reward().levelUp(),
+                                            registered.reward().unlockedBadges())),
                             false);
         } catch (DataIntegrityViolationException exception) {
             // 잠금 아래에서 확인하므로 거의 오지 않는 경로다. 같은 키가 방금 저장됐으면 그 사연을 돌려준다.

@@ -23,6 +23,7 @@ import com.swyp.vs.vote.repository.VoteRepository;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +43,7 @@ public class VoteSubmissionService {
     private final ModerationQuery moderation;
     private final MemberQuery members;
     private final VotePointAccrual pointAccrual;
+    private final ApplicationEventPublisher events;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public VoteResultResponse submit(
@@ -98,11 +100,15 @@ public class VoteSubmissionService {
         voteRepository.flush();
 
         if (memberId != null) {
-            pointAccrual.accrue(vote, !selectedOptions.isEmpty(), request.otherOpinion() != null);
+            pointAccrual.accrue(vote, votePoll.category(), !selectedOptions.isEmpty(), request.otherOpinion() != null);
         }
 
         MyVoteResponse myVote = MyVoteResponse.from(selection.decisionValue(), selection.selectedReasons());
 
-        return voteResultReader.read(votePoll, pollReasons, myVote, now);
+        VoteResultResponse result = voteResultReader.read(votePoll, pollReasons, myVote, now);
+        if (poll.authorId() != null) {
+            events.publishEvent(new PollVoteCounted(poll.authorId(), result.totalVotes()));
+        }
+        return result;
     }
 }

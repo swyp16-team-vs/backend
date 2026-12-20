@@ -75,6 +75,18 @@ reward:
       streak: 5
       streak-count: 5
       streak-gap: PT30M
+  badges:
+    votes: 100
+    veteran-votes: 500
+    reasons: 10
+    full-reads: 8
+    opinions: 10
+    category-votes: 30
+    categories: 6
+    dawn-votes: 10
+    dawn-end-hour: 5
+    popular-poll-votes: 30
+    polls: 5
 
 openai:
   api-key: "${OPENAI_API_KEY:}"

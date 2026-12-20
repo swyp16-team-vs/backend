@@ -17,7 +17,9 @@ import com.swyp.vs.poll.exception.PollErrorCode;
 import com.swyp.vs.poll.repository.AiVerdictRepository;
 import com.swyp.vs.poll.repository.PollRepository;
 import com.swyp.vs.poll.repository.ReasonOptionRepository;
+import com.swyp.vs.reward.BadgeAwarder;
 import com.swyp.vs.reward.PointRewarder;
+import com.swyp.vs.reward.UnlockedBadge;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -51,6 +53,7 @@ public class PollRegistrar {
     private final WithdrawalQuery withdrawals;
     private final ModerationQuery moderation;
     private final PointRewarder rewards;
+    private final BadgeAwarder badges;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
@@ -112,7 +115,8 @@ public class PollRegistrar {
         int levelBefore = members.getLevelNumber(memberId);
         int earned =
                 rewards.rewardPollCreated(memberId, poll.getId(), eventId, members.isFirstBonusEligible(memberId), now);
-        Reward reward = new Reward(earned, members.getLevelNumber(memberId) > levelBefore);
+        List<UnlockedBadge> unlocked = badges.awardForPollCreated(memberId, now);
+        Reward reward = new Reward(earned, members.getLevelNumber(memberId) > levelBefore, unlocked);
         if (reviewReason != null) {
             moderation.queueForReview(poll.getId(), poll.getSlug(), reviewReason);
         }
@@ -153,5 +157,5 @@ public class PollRegistrar {
         }
     }
 
-    public record Reward(int earnedPoints, boolean levelUp) {}
+    public record Reward(int earnedPoints, boolean levelUp, List<UnlockedBadge> unlockedBadges) {}
 }

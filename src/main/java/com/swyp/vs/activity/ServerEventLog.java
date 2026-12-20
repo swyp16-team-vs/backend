@@ -25,10 +25,41 @@ public interface ServerEventLog {
     long recordAttendance(long memberId, long deviceId, LocalDate kstDate, Instant now);
 
     /** 로그인 투표를 기록하고 이벤트 id를 반환한다. 호출하는 쪽의 트랜잭션에 참여한다. */
-    long recordVoteSubmitted(long memberId, long deviceId, long pollId, long voteId, Instant now);
+    long recordVoteSubmitted(VoteSubmission vote, Instant now);
 
     /** 사연 삭제를 기록하고 이벤트 id를 반환한다. 호출하는 쪽의 트랜잭션에 참여한다. */
     long recordPollDeleted(long memberId, long pollId, Instant now);
+
+    /** 회원이 등록한 사연 수. 삭제한 사연도 센다. */
+    long countPollCreated(long memberId);
+
+    /** 회원의 로그인 투표 집계. {@code category}는 이번 투표의 카테고리, 새벽은 KST 0시부터 {@code dawnEndHour}시 전까지다. */
+    VoteStats voteStats(long memberId, String category, int dawnEndHour);
+
+    /** @param category 사연 카테고리 (FRIEND, LOVE 등) */
+    record VoteSubmission(
+            long memberId,
+            long deviceId,
+            long pollId,
+            long voteId,
+            String category,
+            boolean fullRead,
+            boolean reasonSelected,
+            boolean otherOpinion) {}
+
+    /**
+     * @param sameCategory 이번 투표와 같은 카테고리의 투표 수
+     * @param categories 투표한 서로 다른 카테고리 수
+     * @param dawn KST 새벽에 한 투표 수
+     */
+    record VoteStats(
+            long total,
+            long fullRead,
+            long reasonSelected,
+            long otherOpinion,
+            long sameCategory,
+            long categories,
+            long dawn) {}
 
     /** @param pollId 사연이 삭제돼 연결이 끊겼으면 null */
     record RecordedPollCreation(Long pollId, byte[] requestHash) {

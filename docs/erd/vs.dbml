@@ -107,11 +107,11 @@ Table refresh_token{
   }
 }
 Table badge {
-  id bigint [not null, increment, pk]
+  id bigint [not null, increment, pk] // 시드에서 고정. 프론트가 이미지 매핑에 쓴다
   name varchar(80) [not null]
   category varchar(40) [not null]
   hint varchar(255) [not null]
-  code varchar(64) [not null]
+  code varchar(64) [not null, unique]
   description text [not null]
  }
 
@@ -405,11 +405,15 @@ Table server_event {
   category varchar(40) [null] //사연 파기 후에도 판정할 수 있게 남기는 값
   decision_value int [null] //고른 편. vote.decision_value와 같은 0~10
   ai_decision_value int [null] //이벤트 시점의 AI 판결값. 판결 전이면 NULL
+  read_full boolean [null] //투표 이벤트만. 판결 뱃지 집계용
+  reason_selected boolean [null] //투표 이벤트만. 이유를 골랐는지
+  other_opinion boolean [null] //투표 이벤트만. 기타 의견을 남겼는지
   occurred_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
 
   indexes {
     (vote_id, event_type) [unique]
     (event_type, occurred_at) [name: 'idx_server_event_type_time']
+    (member_id, event_type, occurred_at) [name: 'idx_server_event_member_type_time']
   }
 
   checks {
@@ -462,7 +466,7 @@ Ref: member.device_id > device.id [delete : restrict]
 
 Ref: consent.member_id > member.id [delete: cascade]
 
-Ref: member_badge.member_id > member.id [delete: set null] //  집계용 유지
+Ref: member_badge.member_id > member.id [delete: cascade] // 탈퇴하면 뱃지 삭제
 Ref: member_badge.badge_id > badge.id [delete: restrict]
 
 Ref: attendance.member_id > member.id [delete: cascade]
