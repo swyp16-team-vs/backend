@@ -40,6 +40,7 @@ Table oauth_login_attempts {
 Table device {
   id bigint [not null, increment, pk]
   visitor_cookie_digest binary(32) [not null, unique] //visitor_id 의 해시값.
+  test_device boolean [not null, default: false] //출시 지표 집계에서 뺄 테스트 기기. 운영에서 SQL로 표시
   created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
 }
 
@@ -399,7 +400,7 @@ Table server_event {
   device_id bigint [null]
   vote_id bigint [null]
   poll_id bigint [null]
-  event_type varchar(40) [not null] //POLL_CREATED, POLL_DELETED, ATTENDANCE, VOTE_SUBMITTED, SHARE_INFLOW(member는 공유자), POLL_VOTES_REACHED, FIRST_VOTE_LINKED, 마감 결과 FINALIZED_MAJORITY/MINORITY/TIE/AI_AGREE/AI_DISAGREE
+  event_type varchar(40) [not null] //POLL_CREATED, POLL_DELETED, ATTENDANCE, VOTE_SUBMITTED, SHARE_INFLOW(member는 공유자), POLL_VOTES_REACHED, FIRST_VOTE_LINKED, VOTE_CAST(로그인 여부 무관 투표마다 1건, 지표용), PASS(기기, 사연당 1건), 마감 결과 FINALIZED_MAJORITY/MINORITY/TIE/AI_AGREE/AI_DISAGREE
   idempotency_key varchar(191) [not null, unique]
   request_hash binary(32) [null] //요청 본문의 SHA-256. 같은 멱등 키를 다른 본문으로 재사용하면 422 COMMON_IDEMPOTENCY_KEY_REUSED
   category varchar(40) [null] //사연 파기 후에도 판정할 수 있게 남기는 값
@@ -408,6 +409,8 @@ Table server_event {
   read_full boolean [null] //투표 이벤트만. 판결 뱃지 집계용
   reason_selected boolean [null] //투표 이벤트만. 이유를 골랐는지
   other_opinion boolean [null] //투표 이벤트만. 기타 의견을 남겼는지
+  input_mode varchar(16) [null] //VOTE_CAST만. 조작 수단 (SWIPE, BUTTON 등)
+  share_inflow boolean [null] //VOTE_CAST만. 공유 링크 유입 투표인지 (공유자 본인 제외)
   occurred_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
 
   indexes {
