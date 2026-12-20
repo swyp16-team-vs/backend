@@ -26,6 +26,9 @@ import org.springframework.web.util.pattern.PathPatternParser;
 @RequiredArgsConstructor
 public class VisitorIdFilter extends OncePerRequestFilter {
     public static final String LOGIN_VISITOR_ID = "com.swyp.vs.auth.loginVisitorId";
+    /** 첫 판결 힌트 실험 그룹. A는 힌트 표시, B는 힌트 없음. */
+    public static final String EXPERIMENT_GROUP_HEADER = "X-Experiment-Group";
+
     private static final String COOKIE = "visitor_id";
     private static final String LOGIN_START = "/api/v1/auth/kakao/start";
     private static final Duration TTL = Duration.ofDays(10);
@@ -92,6 +95,12 @@ public class VisitorIdFilter extends OncePerRequestFilter {
         request.setAttribute(LOGIN_VISITOR_ID, visitorId);
 
         response.addHeader(HttpHeaders.SET_COOKIE, AuthCookies.cookie(COOKIE, visitorId, "/", TTL));
+        response.setHeader(EXPERIMENT_GROUP_HEADER, experimentGroup(deviceId));
         chain.doFilter(request, response);
+    }
+
+    /** 기기 id로 정해 같은 기기는 항상 같은 그룹이다. 서버 이벤트의 device_id로 그룹을 다시 계산할 수 있다. */
+    static String experimentGroup(long deviceId) {
+        return deviceId % 2 == 0 ? "A" : "B";
     }
 }

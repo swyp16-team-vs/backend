@@ -50,6 +50,13 @@ class VisitorIdFilterTest {
 
         assertThat(response.getHeader("Set-Cookie"))
                 .contains("visitor_id=existing", "Max-Age=864000", "HttpOnly", "Secure", "SameSite=Lax", "Path=/");
+        assertThat(response.getHeader("X-Experiment-Group")).isEqualTo("B");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1,B", "2,A", "7,B", "10,A"})
+    void 실험_그룹은_기기_id_홀짝으로_정한다(long deviceId, String group) {
+        assertThat(VisitorIdFilter.experimentGroup(deviceId)).isEqualTo(group);
     }
 
     @ParameterizedTest
@@ -73,6 +80,7 @@ class VisitorIdFilterTest {
                         assertThat(req.getAttribute(VisitorContext.ATTRIBUTE)).isNull());
         verifyNoInteractions(visitors);
         assertThat(response.getHeader("Set-Cookie")).isNull();
+        assertThat(response.getHeader("X-Experiment-Group")).isNull();
     }
 
     @Test
