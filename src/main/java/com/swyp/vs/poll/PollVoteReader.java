@@ -11,6 +11,9 @@ public interface PollVoteReader {
     // tally가 가져오는 값: id, a편 사람수, b편 사람수 -> 백분율 -> 카드 응답으로 감.
     Map<Long, VoteTally> tally(Collection<Long> pollIds);
 
+    // 단일 사연의 득표수만 세는 메서드 -> 사연 상세 get
+    long countVotes(long pollId);
+
     Set<Long> findVotedPollIds(Viewer viewer);
 
     Set<Long> findPassedPollIds(Viewer viewer);

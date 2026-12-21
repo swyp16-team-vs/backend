@@ -32,6 +32,15 @@ public class PollVoteQueryService implements PollVoteReader {
     }
 
     @Override
+    public long countVotes(long pollId) {
+        return db.sql("""
+            SELECT COUNT(*)
+            FROM vote
+            WHERE poll_id = :pollId
+            """).param("pollId", pollId).query(Long.class).single();
+    }
+
+    @Override
     public Set<Long> findVotedPollIds(Viewer viewer) {
         return db.sql("SELECT DISTINCT poll_id FROM vote WHERE member_id = ? OR device_id = ?")
                 .params(viewer.memberId(), viewer.deviceId())
