@@ -279,6 +279,10 @@ class PollBrowseServiceTest {
     }
 
     static class FakeVotes implements PollVoteReader {
+        @Override
+        public long countVotes(long pollId) {
+            return tallies.getOrDefault(pollId, VoteTally.EMPTY).total();
+        }
 
         final Set<Long> voted = new HashSet<>();
         final Set<Long> passed = new HashSet<>();
