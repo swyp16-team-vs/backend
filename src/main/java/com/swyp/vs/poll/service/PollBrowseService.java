@@ -82,10 +82,11 @@ public class PollBrowseService {
     public PollDetailResponse getPoll(String slug, Viewer viewer) {
         Poll poll = getVisiblePoll(slug);
         Instant now = clock.instant();
-        VoteTally tally = pollVoteReader.tally(List.of(poll.getId())).getOrDefault(poll.getId(), VoteTally.EMPTY);
+        long voteCount = pollVoteReader.countVotes(poll.getId());
+
         return PollDetailResponse.from(
                 poll,
-                tally.total(),
+                voteCount,
                 viewerState(poll, viewer, pollVoteReader.findVotedPollIds(viewer), now),
                 poll.isClosed(now),
                 reasonOptionRepository.findByPollIdOrderBySideAscDisplayOrderAsc(poll.getId()));

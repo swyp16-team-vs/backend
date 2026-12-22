@@ -67,3 +67,6 @@ infra/**/Desktop.ini
 infra/**/*.tmp
 infra/**/*.bak
 infra/**/*.swp
+
+## k6 load test
+load/results/**

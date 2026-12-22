@@ -24,13 +24,12 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
     }
 
     @Query("""
-        select v.decisionValue as decisionValue,
-               count(v) as voteCount
-        from Vote v
-        where v.pollId = :pollId
-        group by v.decisionValue
-        order by v.decisionValue
-        """)
+    select v.decisionValue as decisionValue,
+           count(v) as voteCount
+    from Vote v
+    where v.pollId = :pollId
+    group by v.decisionValue
+    """)
     List<DecisionCount> countVotesByDecisionValue(@Param("pollId") long pollId);
 
     long countByCreatedAtBetween(Instant start, Instant end);
