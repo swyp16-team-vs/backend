@@ -1,5 +1,6 @@
 package com.swyp.vs.reward.service;
 
+import com.swyp.vs.TestMemberRegistration;
 import com.swyp.vs.member.MemberQuery;
 import com.swyp.vs.poll.domain.AiVerdict;
 import com.swyp.vs.poll.domain.Category;
@@ -16,7 +17,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -56,16 +56,7 @@ class PointFixture {
         db.update("INSERT INTO device (visitor_cookie_digest) VALUES (UNHEX(SHA2(?, 256)))", key);
         long deviceId = db.queryForObject(
                 "SELECT id FROM device WHERE visitor_cookie_digest = UNHEX(SHA2(?, 256))", Long.class, key);
-        long memberId = members.registerKakaoMember(
-                        key,
-                        deviceId,
-                        Map.of(
-                                MemberQuery.AgreementType.MINIMUM_AGE, "v1",
-                                MemberQuery.AgreementType.TERMS, "v1",
-                                MemberQuery.AgreementType.PRIVACY, "v1"),
-                        now,
-                        firstBonusEligible,
-                        1)
+        long memberId = TestMemberRegistration.register(members, tx, key, deviceId, now, firstBonusEligible)
                 .id();
         Member member = new Member(memberId, deviceId);
         created.add(member);

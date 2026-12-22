@@ -2,16 +2,17 @@ package com.swyp.vs.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.swyp.vs.TestMemberRegistration;
 import com.swyp.vs.VsApplication;
 import com.swyp.vs.member.MemberQuery;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -93,16 +94,9 @@ class WithdrawalRestartRecoveryTest {
                 """);
 
         var members = app.getBean(MemberQuery.class);
-        return members.registerKakaoMember(
-                        "123",
-                        1L,
-                        Map.of(
-                                MemberQuery.AgreementType.MINIMUM_AGE, "v1",
-                                MemberQuery.AgreementType.TERMS, "v1",
-                                MemberQuery.AgreementType.PRIVACY, "v1"),
-                        Instant.now(),
-                        true,
-                        1)
+        var tx = app.getBean(TransactionTemplate.class);
+
+        return TestMemberRegistration.register(members, tx, "123", 1L, Instant.now(), true)
                 .id();
     }
 
