@@ -223,12 +223,20 @@ class AuthorRewardTest {
             leftRefs.add(fixture.shareLink(lp.id(), r.id(), r.deviceId()));
             rightRefs.add(fixture.shareLink(rp.id(), l.id(), l.deviceId()));
         }
+        int voteCount = pairs * 2;
+
+        var voters = new ArrayList<Member>(voteCount);
+        for (int i = 0; i < voteCount; i++) {
+            voters.add(fixture.member(true, DAY_1));
+        }
+
         var next = new java.util.concurrent.atomic.AtomicInteger();
 
-        concurrently(pairs * 2, () -> {
+        concurrently(voteCount, () -> {
             int n = next.getAndIncrement();
             int i = n / 2;
-            Member voter = fixture.member(true, DAY_1);
+            Member voter = voters.get(n);
+
             if (n % 2 == 0) {
                 loginVote(voter, rightPolls.get(i), rightRefs.get(i));
             } else {
