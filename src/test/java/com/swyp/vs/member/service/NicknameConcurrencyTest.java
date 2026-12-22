@@ -23,6 +23,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.RepetitionInfo;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -30,9 +33,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.junit.jupiter.api.TestInfo;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(
@@ -73,35 +73,39 @@ class NicknameConcurrencyTest {
         createMember(FIRST_ID, FIRST_NICKNAME);
         createMember(SECOND_ID, SECOND_NICKNAME);
 
-        //deadlock : 데드락 누적 횟수(테스트전)
-        deadlocksBefore=readDeadlockCount();
+        // deadlock : 데드락 누적 횟수(테스트전)
+        deadlocksBefore = readDeadlockCount();
     }
 
     @AfterEach
     void tearDown(TestInfo testInfo) {
-        try{
-            long deadlocksAfter=readDeadlockCount();
-            long increase = deadlocksAfter-deadlocksBefore;
+        try {
+            long deadlocksAfter = readDeadlockCount();
+            long increase = deadlocksAfter - deadlocksBefore;
 
-            log.info("[{}} InnoDB 데드락: 시작={}, 종료={}, 증가={}",
-                testInfo.getDisplayName(), deadlocksBefore, deadlocksAfter, increase
-                );
+            log.info(
+                    "[{}} InnoDB 데드락: 시작={}, 종료={}, 증가={}",
+                    testInfo.getDisplayName(),
+                    deadlocksBefore,
+                    deadlocksAfter,
+                    increase);
 
-            if(increase>0){
-                String status=jdbc.queryForObject(
-                    "SHOW ENGINE INNODB STATUS",
-                    (rs, rowNum) -> rs.getString("Status")
-                );
+            if (increase > 0) {
+                String status =
+                        jdbc.queryForObject("SHOW ENGINE INNODB STATUS", (rs, rowNum) -> rs.getString("Status"));
 
-                log.warn("[{}] 데드락 {}건 감지. 최근 데드락 상세:\n{}",
-                    testInfo.getDisplayName(), increase, latestDeadlockSection(status));
+                log.warn(
+                        "[{}] 데드락 {}건 감지. 최근 데드락 상세:\n{}",
+                        testInfo.getDisplayName(),
+                        increase,
+                        latestDeadlockSection(status));
             }
         } finally {
-            DatabaseCleaner.clean(jdbc); //테스트 데이터 정리
+            DatabaseCleaner.clean(jdbc); // 테스트 데이터 정리
         }
     }
-    //InnoDB가 데드락을 한 건 감지할 때마다 Innodb_deadlocks라는 누적 카운터를 1 올린다.
-    //이 함수는 누적 카운트를 읽어오는 함수.
+    // InnoDB가 데드락을 한 건 감지할 때마다 Innodb_deadlocks라는 누적 카운터를 1 올린다.
+    // 이 함수는 누적 카운트를 읽어오는 함수.
     private long readDeadlockCount() {
         return jdbc.queryForObject("""
             SELECT `COUNT`
@@ -109,22 +113,20 @@ class NicknameConcurrencyTest {
             WHERE NAME = 'lock_deadlocks'
             """, Long.class);
     }
-    //긴 보고서에서 LATEST DETECTED DEADLOCK 다음부터 TRANSACTIONS 섹션 직전까지 잘라낸다.
+    // 긴 보고서에서 LATEST DETECTED DEADLOCK 다음부터 TRANSACTIONS 섹션 직전까지 잘라낸다.
     // -> 어떤 SQL 이 어떤 잠금을 보유했고, 어떤 잠금을 기다렸는지 나온다.
-    private String latestDeadlockSection(String status){
-        String report=status.replace("\r\n", "\n");
+    private String latestDeadlockSection(String status) {
+        String report = status.replace("\r\n", "\n");
         int start = report.indexOf("LATEST DETECTED DEADLOCK");
 
-        if(start <0){
-            //예상한 섹션을 찾지 못하면 진단 정보가 유실되지 않도록 원문 남기기
+        if (start < 0) {
+            // 예상한 섹션을 찾지 못하면 진단 정보가 유실되지 않도록 원문 남기기
             return report;
         }
 
-        int end= report.indexOf("\n------------\nTRANSACTIONS\n", start);
+        int end = report.indexOf("\n------------\nTRANSACTIONS\n", start);
         return end < 0 ? report.substring(start) : report.substring(start, end);
     }
-
-
 
     @RepeatedTest(value = 100, name = "{displayName} [{currentRepetition}/{totalRepetitions}]")
     void 두_회원이_같은_닉네임을_저장하면_한_명만_성공한다(RepetitionInfo repetition) throws Exception {
