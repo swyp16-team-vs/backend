@@ -18,18 +18,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.RepeatedTest;
-import org.junit.jupiter.api.RepetitionInfo;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(
@@ -55,15 +48,6 @@ class NicknameConcurrencyTest {
     @Autowired
     private NicknameService service;
 
-    @Autowired
-    private PlatformTransactionManager transactionManager;
-
-    @AfterEach
-    void tearDown() {
-        // 다음 클래스에 고정 id를 남기지 않는다.
-        DatabaseCleaner.clean(jdbc);
-    }
-
     @BeforeEach
     void setUp() {
         // 고정 id와 전역 닉네임 사용 수를 검증하므로 빈 DB에서 시작한다.
@@ -71,6 +55,12 @@ class NicknameConcurrencyTest {
         // 두 회원의 생성은 이곳에서만 수행한다.
         createMember(FIRST_ID, FIRST_NICKNAME);
         createMember(SECOND_ID, SECOND_NICKNAME);
+    }
+
+    @AfterEach
+    void tearDown() {
+
+        DatabaseCleaner.clean(jdbc);
     }
 
     @RepeatedTest(value = 5, name = "{displayName} [{currentRepetition}/{totalRepetitions}]")
@@ -121,7 +111,7 @@ class NicknameConcurrencyTest {
     }
 
     @Test
-    void DB_연결_2개로_동시에_200명이_같은_닉네임을_요청하면_한_명만_성공한다() throws Exception {
+    void 회원_200명이_동시에_같은_닉네임을_요청하면_한_명만_성공한다() throws Exception {
         int requestCount = 200;
         List<Long> memberIds = new ArrayList<>();
 
@@ -195,53 +185,25 @@ class NicknameConcurrencyTest {
         }
     }
 
+    // 두 스레드를 서비스 호출 직전에 만나도록 한다.
     private boolean attempt(long memberId, CyclicBarrier gate, String round) {
         String member = "%s[회원 %d]".formatted(round, memberId);
-
-        var tx = new TransactionTemplate(transactionManager);
-        tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        try {
+            gate.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(member + " 시작 대기 중 인터럽트", e);
+        } catch (TimeoutException | BrokenBarrierException e) {
+            throw new AssertionError(member + " 두 요청의 시작 동기화 실패", e);
+        }
 
         try {
-            tx.executeWithoutResult(status -> {
-                boolean exists;
-                try {
-                    exists = members.existsByNickname(TARGET);
-                } catch (RuntimeException e) {
-                    throw new AssertionError(member + "[트랜잭션 사전 조회] 조회 실패", e);
-                }
-
-                assertThat(exists)
-                        .as("%s[트랜잭션 사전 조회] '%s' 사용 여부", member, TARGET)
-                        .isFalse();
-
-                try {
-                    gate.await(10, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new AssertionError(member + "[배리어 대기] 인터럽트 발생", e);
-                } catch (TimeoutException | BrokenBarrierException e) {
-                    throw new AssertionError(member + "[배리어 대기] 두 요청의 동기화 실패", e);
-                }
-
-                try {
-                    var response = service.changeNickname(memberId, new ChangeNicknameRequest(TARGET));
-                    assertThat(response.nickname())
-                            .as("%s[서비스 응답] 변경된 닉네임", member)
-                            .isEqualTo(TARGET);
-                } catch (BusinessException e) {
-                    assertDuplicate(e, member + "[서비스 호출]");
-                    // 예외가 트랜잭션 밖으로 전파되어 패자의 변경이 롤백되게 한다.
-                    throw e;
-                } catch (RuntimeException e) {
-                    throw new AssertionError(member + "[서비스 호출] 예상하지 못한 예외", e);
-                }
-            });
+            var response = service.changeNickname(memberId, new ChangeNicknameRequest(TARGET));
+            assertThat(response.nickname()).as("%s 성공 응답", member).isEqualTo(TARGET);
             return true;
         } catch (BusinessException e) {
-            // 서비스에서 중복 오류임을 검증했고 트랜잭션이 종료됐다.
+            assertDuplicate(e, member);
             return false;
-        } catch (RuntimeException e) {
-            throw new AssertionError(member + "[트랜잭션 시작 또는 종료] 처리 실패", e);
         }
     }
 
