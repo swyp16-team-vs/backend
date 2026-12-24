@@ -2,6 +2,7 @@ package com.swyp.vs.reward.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.swyp.vs.TestMemberRegistration;
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.member.MemberQuery;
 import com.swyp.vs.reward.service.MutableClockConfig.MutableClock;
@@ -9,7 +10,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -51,17 +51,10 @@ class AttendanceServiceTest {
         db.update("INSERT INTO device (visitor_cookie_digest) VALUES (UNHEX(SHA2(?, 256)))", key);
         long deviceId = db.queryForObject(
                 "SELECT id FROM device WHERE visitor_cookie_digest = UNHEX(SHA2(?, 256))", Long.class, key);
-        long memberId = members.registerKakaoMember(
-                        key,
-                        deviceId,
-                        Map.of(
-                                MemberQuery.AgreementType.MINIMUM_AGE, "v1",
-                                MemberQuery.AgreementType.TERMS, "v1",
-                                MemberQuery.AgreementType.PRIVACY, "v1"),
-                        clock.instant(),
-                        firstBonusEligible,
-                        1)
+
+        long memberId = TestMemberRegistration.register(members, tx, key, deviceId, clock.instant(), firstBonusEligible)
                 .id();
+
         return new long[] {memberId, deviceId};
     }
 

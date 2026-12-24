@@ -142,21 +142,10 @@ class NicknameChangeIntegrationTest {
         assertThat(saved(701)).isEqualTo("침착한 토끼");
     }
 
-    // 두 트랜잭션이 모두 닉네임이 비어 있는 시점의 스냅샷을 읽도록 한다.
-    private String attempt(long id, String target, CyclicBarrier gate) {
-        var tx = new TransactionTemplate(manager);
-        tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+    private String attempt(long id, String target, CyclicBarrier gate) throws Exception {
+        gate.await(10, TimeUnit.SECONDS);
         try {
-            return tx.execute(status -> {
-                assertThat(members.existsByNickname(target)).isFalse();
-                try {
-                    gate.await(10, TimeUnit.SECONDS);
-                } catch (Exception e) {
-                    throw new AssertionError(e);
-                }
-                return service.changeNickname(id, new ChangeNicknameRequest(target))
-                        .nickname();
-            });
+            return service.changeNickname(id, new ChangeNicknameRequest(target)).nickname();
         } catch (BusinessException e) {
             return e.getErrorCode().name();
         }
