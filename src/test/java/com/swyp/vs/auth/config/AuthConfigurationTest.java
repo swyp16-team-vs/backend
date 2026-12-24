@@ -112,7 +112,7 @@ class AuthConfigurationTest {
      * 인증 환경변수 검증에 필요한 실제 Bean만 등록한다.
      */
     @Configuration(proxyBeanMethods = false)
-    @EnableConfigurationProperties({AuthProperties.class, KakaoAuthProperties.class})
+    @EnableConfigurationProperties({AuthProperties.class, KakaoAuthProperties.class, JwtProperties.class})
     @Import({
         JwtAccessTokenIssuer.class,
         WithdrawalService.class,
