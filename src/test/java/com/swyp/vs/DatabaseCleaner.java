@@ -13,7 +13,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public final class DatabaseCleaner {
 
-    private static final Set<String> KEEP = Set.of("flyway_schema_history", "level", "nickname_word", "badge");
+    private static final Set<String> KEEP =
+            Set.of("flyway_schema_history", "level", "nickname_word", "badge", "nickname_guard");
 
     private DatabaseCleaner() {}
 
