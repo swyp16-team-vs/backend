@@ -29,9 +29,6 @@ class NicknameServiceTest {
     private static final String TARGET = "공정한 수달";
 
     @Mock
-    private NicknameGenerator nicknameGenerator;
-
-    @Mock
     private MemberRepository members;
 
     @Mock
@@ -45,7 +42,8 @@ class NicknameServiceTest {
 
     @BeforeEach
     void setUp() {
-        given(members.findById(MEMBER_ID)).willReturn(Optional.of(member));
+        given(nicknameWords.lockNicknameGuard(TARGET)).willReturn(Optional.of(TARGET));
+        given(members.findByIdForSessionUpdate(MEMBER_ID)).willReturn(Optional.of(member));
         given(member.getNickname()).willReturn(CURRENT);
         given(nicknameWords.countMatchingNickname(TARGET)).willReturn(1L);
         given(members.existsByNickname(TARGET)).willReturn(false);

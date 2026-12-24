@@ -13,13 +13,6 @@ public class NicknameGenerator {
     private final NicknameWordRepository nicknameWords;
 
     /**
-     * 회원가입 시 사용 가능한 닉네임을 생성한다.
-     */
-    public String generateAvailable() {
-        return findAvailable().orElseThrow(() -> new IllegalStateException("사용 가능한 닉네임이 없습니다."));
-    }
-
-    /**
      * 현재 어떤 회원도 사용하지 않는 랜덤 닉네임을 조회한다.
      */
     public Optional<String> findAvailable() {
