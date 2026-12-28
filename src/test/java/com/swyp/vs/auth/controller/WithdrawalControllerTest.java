@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.swyp.vs.auth.config.AuthProperties;
+import com.swyp.vs.auth.config.JwtProperties;
 import com.swyp.vs.auth.exception.AuthErrorCode;
 import com.swyp.vs.auth.service.WithdrawalProcessor;
 import com.swyp.vs.auth.service.WithdrawalService;
@@ -70,7 +71,8 @@ class WithdrawalControllerTest {
 
         String secret = Base64.getEncoder().encodeToString(new byte[32]);
 
-        var accessTokens = new JwtAccessTokenIssuer(secret, "test-issuer", Duration.ofMinutes(30), clock);
+        var accessTokens =
+                new JwtAccessTokenIssuer(new JwtProperties(secret, "test-issuer", Duration.ofMinutes(30)), clock);
 
         AuthProperties properties = new AuthProperties(
                 URI.create(ORIGIN),

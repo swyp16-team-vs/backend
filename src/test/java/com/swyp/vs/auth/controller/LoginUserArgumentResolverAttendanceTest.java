@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 
 import com.swyp.vs.auth.config.AuthProperties;
+import com.swyp.vs.auth.config.JwtProperties;
 import com.swyp.vs.auth.service.WithdrawalService;
 import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
 import com.swyp.vs.common.auth.AuthenticatedMember;
@@ -51,9 +52,8 @@ class LoginUserArgumentResolverAttendanceTest {
     @BeforeEach
     void setUp() {
         var accessTokens = new JwtAccessTokenIssuer(
-                Base64.getEncoder().encodeToString(new byte[32]),
-                "test-issuer",
-                Duration.ofMinutes(30),
+                new JwtProperties(
+                        Base64.getEncoder().encodeToString(new byte[32]), "test-issuer", Duration.ofMinutes(30)),
                 Clock.fixed(NOW, ZoneOffset.UTC));
         var properties = new AuthProperties(
                 URI.create("https://app.example.com"),
