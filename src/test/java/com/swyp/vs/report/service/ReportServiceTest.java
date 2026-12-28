@@ -420,11 +420,12 @@ class ReportServiceTest {
                 device,
                 pollId);
         String publicId = UUID.randomUUID().toString().replace("-", "").substring(0, 22);
-        jdbc.update(
-                "INSERT INTO other_opinion (vote_id, public_id, device_id, body) VALUES (?, ?, ?, '의견')",
-                voteId,
-                publicId,
-                device);
+        jdbc.update("""
+            INSERT INTO other_opinion
+                (vote_id, public_id, device_id,
+                 body, poll_id, juror_number)
+            VALUES (?, ?, ?, '의견', ?, ?)
+            """, voteId, publicId, device, pollId, voteId);
         opinionIds.add(voteId);
         return new Opinion(voteId, publicId);
     }

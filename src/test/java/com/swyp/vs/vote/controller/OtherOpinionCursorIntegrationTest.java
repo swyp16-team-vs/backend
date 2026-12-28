@@ -294,14 +294,31 @@ class OtherOpinionCursorIntegrationTest {
 
         String publicId = RandomIds.generate();
         db.update("""
-                INSERT INTO other_opinion
-                    (vote_id, public_id, device_id, body, visibility, created_at)
-                SELECT v.id, ?, v.device_id, '기타 의견 테스트 본문', ?, '2026-12-01 09:00:00'
-                FROM vote v
-                JOIN poll p ON p.id = v.poll_id
-                JOIN device d ON d.id = v.device_id
-                WHERE p.slug = ? AND d.visitor_cookie_digest = UNHEX(SHA2(?, 256))
-                """, publicId, visibility, pollSlug, cookieValue);
+        INSERT INTO other_opinion
+            (
+                vote_id,
+                public_id,
+                device_id,
+                body,
+                visibility,
+                created_at,
+                poll_id,
+                juror_number
+            )
+        SELECT v.id,
+               ?,
+               v.device_id,
+               '기타 의견 테스트 본문',
+               ?,
+               '2026-12-01 09:00:00',
+               v.poll_id,
+               v.id
+        FROM vote v
+        JOIN poll p ON p.id = v.poll_id
+        JOIN device d ON d.id = v.device_id
+        WHERE p.slug = ?
+          AND d.visitor_cookie_digest = UNHEX(SHA2(?, 256))
+        """, publicId, visibility, pollSlug, cookieValue);
         return publicId;
     }
 }

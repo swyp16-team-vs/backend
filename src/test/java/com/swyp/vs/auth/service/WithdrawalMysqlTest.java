@@ -102,9 +102,15 @@ class WithdrawalMysqlTest {
                 values (1, ?, 2, 1, 10, 'BUTTON'), (2, ?, 1, 2, 0, 'BUTTON')
                 """, other, id);
         db.update("""
-                insert into other_opinion (vote_id, public_id, member_id, device_id, body)
-                values (1, repeat('a',22), ?, 2, '타인 의견'), (2, repeat('b',22), ?, 1, '본인 의견')
-                """, other, id);
+                INSERT INTO other_opinion
+                    (vote_id, public_id, member_id, device_id,
+                     body, poll_id, juror_number)
+                VALUES
+                    (1, REPEAT('a',22), ?, 2,
+                     '타인 의견', 1,  1),
+                    (2, REPEAT('b',22), ?, 1,
+                     '본인 의견', 2,  1)
+        """, other, id);
         db.update("""
                 insert into server_event (id,member_id,vote_id,event_type,idempotency_key)
                 values (1,?,2,'VOTE_SAVED','withdrawal-test')
