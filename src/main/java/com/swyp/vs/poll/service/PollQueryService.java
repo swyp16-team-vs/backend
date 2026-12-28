@@ -106,6 +106,13 @@ public class PollQueryService implements PollQuery {
                 poll.getOptionB());
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long issueJurorNumberForLockedPoll(long pollId) {
+        Poll poll = pollRepository.getReferenceById(pollId);
+        return poll.issueJurorNumber();
+    }
+
     private static PollSummary toSummary(Poll poll) {
         return new PollSummary(
                 poll.getId(),

@@ -29,6 +29,12 @@ public class OtherOpinion {
     @Column(name = "public_id", length = 22, nullable = false, updatable = false)
     private String publicId;
 
+    @Column(name = "poll_id", updatable = false)
+    private Long pollId;
+
+    @Column(name = "juror_number", updatable = false)
+    private Long jurorNumber;
+
     @Column(name = "member_id")
     private Long memberId;
 
@@ -46,13 +52,20 @@ public class OtherOpinion {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public static OtherOpinion create(long voteId, Long memberId, long deviceId, String body, Instant now) {
+    public static OtherOpinion create(
+            long voteId, long pollId, Long memberId, long deviceId, long jurorNumber, String body, Instant now) {
+
+        if (jurorNumber < 1) {
+            throw new IllegalArgumentException("배심원 번호는 1 이상이어야 합니다.");
+        }
 
         OtherOpinion opinion = new OtherOpinion();
         opinion.voteId = voteId;
+        opinion.pollId = pollId;
         opinion.publicId = RandomIds.generate();
         opinion.memberId = memberId;
         opinion.deviceId = deviceId;
+        opinion.jurorNumber = jurorNumber;
         opinion.body = Objects.requireNonNull(body);
         opinion.visibility = OtherOpinionVisibility.PUBLIC;
         opinion.createdAt = Objects.requireNonNull(now);

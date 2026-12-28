@@ -57,6 +57,9 @@ public class Poll {
     @Column(columnDefinition = "TEXT", nullable = false)
     private String body;
 
+    @Column(name = "last_juror_number", nullable = false)
+    private long lastJurorNumber;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(length = 16, nullable = false)
@@ -185,6 +188,10 @@ public class Poll {
         }
         visibility = Visibility.HIDDEN;
         return true;
+    }
+
+    public long issueJurorNumber() {
+        return ++lastJurorNumber;
     }
 
     public boolean isDeleted() {
