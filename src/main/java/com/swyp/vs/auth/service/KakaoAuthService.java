@@ -62,7 +62,6 @@ public class KakaoAuthService {
     private final TransactionTemplate transaction;
     private final WithdrawalService withdrawals;
     private final WithdrawalProcessor processor;
-    // 첫판결
     private final ObjectProvider<FirstVoteCredit> firstVoteCredit;
     private final AttendanceRecorder attendances;
 
@@ -178,6 +177,8 @@ public class KakaoAuthService {
      *  kakao_signup 토큰과 visitor_id 를 검증하고 kakao_signup 을 소비 처리한다.
      *  access, refresh token 을 발급하고 비회원 첫판결은 회원 계정에 연결한다.
      */
+    private static final int MAX_SIGNUP_NICKNAME_ATTEMPTS = 2;
+
     public SignupResult signup(String signupToken, String visitorId, KakaoSignupRequest request) {
         if (!isToken(signupToken) || !VisitorDevices.isValid(visitorId)) {
             throw rejected(AUTH_SIGNUP_SESSION_INVALID);
@@ -186,57 +187,83 @@ public class KakaoAuthService {
         byte[] signupDigest = digest(signupToken);
         byte[] visitorDigest = digest(visitorId);
 
-        var pendingLink = new AtomicReference<PendingLink>();
-        SignupResult result;
-        try {
-            result = transaction.execute(status -> {
-                Instant now = clock.instant();
-                // kakao_signup 토큰 소비 처리
-                if (attempts.consumeSignupToken(signupDigest, visitorDigest, now) != 1) {
-                    throw rejected(AUTH_SIGNUP_SESSION_INVALID);
+        for (int attempt = 0; attempt < MAX_SIGNUP_NICKNAME_ATTEMPTS; attempt++) {
+            // 아직 최종 가입 트랜잭션을 열지 않은 상태
+            String nickname = members.findSignupNicknameCandidate()
+                    .orElseThrow(() -> rejected(AUTH_SIGNUP_TEMPORARILY_UNAVAILABLE));
+
+            var pendingLink = new AtomicReference<PendingLink>();
+
+            try {
+                // 최종 가입 트랜잭션 시작
+                SignupResult result = transaction.execute(status -> {
+                    // 가입 트랜잭션의 첫 DB 작업
+                    if (!members.lockAndCheckSignupNickname(nickname)) {
+                        // 콜백 종료시 guard 가 풀린다.
+                        return null;
+                    }
+                    return completeSignup(signupDigest, visitorDigest, visitorId, request, nickname, pendingLink);
+                });
+
+                if (result != null) {
+                    // transaction.execute() 가 반환되었으므로 -> 가입 커밋 이후이다.
+                    linkFirstVote(pendingLink.get());
+                    return result;
                 }
+            } catch (DataIntegrityViolationException exception) {
+                // 가입 트랜잭션 실패. 기존 중복 가입 판정 보존.
+                boolean accountExists =
+                        Boolean.TRUE.equals(transaction.execute(status -> attempts.findBySignupTokenDigest(signupDigest)
+                                .flatMap(attemptRow -> members.findByKakaoSubject(attemptRow.getKakaoSubject()))
+                                .isPresent()));
 
-                OauthLoginAttempt attempt = attempts.findBySignupTokenDigest(signupDigest)
-                        .orElseThrow(() -> rejected(AUTH_SIGNUP_SESSION_INVALID));
-                Map<MemberQuery.AgreementType, String> versions = validateAgreements(request);
-                int imgProfile = validateProfileImage(request.imgProfile());
-                String subject = attempt.getKakaoSubject();
-
-                if (members.findByKakaoSubject(subject).isPresent()) {
+                if (accountExists) {
                     throw rejected(AUTH_ACCOUNT_ALREADY_EXISTS);
                 }
-
-                long deviceId = visitors.findOrCreate(visitorId);
-
-                // 탈퇴 후 30일 이내 재가입 여부를 확인한다.
-                boolean eligible = !withdrawals.bonusRestricted(subject, now);
-
-                // 회원 등록
-                var member = members.registerKakaoMember(subject, deviceId, versions, now, eligible, imgProfile);
-                // 가입일 출석을 가입과 함께 커밋한다. 첫 출석 보너스는 이 경로에서만 주므로 가입일 출석 PK로 한 번만 들어간다.
-                attendances.attendOnSignup(member.id(), deviceId, eligible);
-                String refreshToken = refreshTokens.issueInitial(member.id(), deviceId, now);
-                String accessToken = accessTokens.issue(member.id(), deviceId, now);
-                // 비회원 첫판결은 가입이 커밋된 뒤 연결한다.
-                pendingLink.set(new PendingLink(member.id(), deviceId, now));
-
-                // 발급한 access, refresh token 과 returnTo, nickname 을 결과로 반환한다.
-                var body = new KakaoSignupResponse(attempt.getReturnTo(), member.nickname(), accessToken);
-                return new SignupResult(body, refreshToken, settings.refreshTtl());
-            });
-        } catch (DataIntegrityViolationException exception) {
-            // 중복 가입과 다른 제약 위반을 구분한다. 실패한 쓰기는 이미 롤백됨.
-            boolean accountExists =
-                    Boolean.TRUE.equals(transaction.execute(status -> attempts.findBySignupTokenDigest(signupDigest)
-                            .flatMap(attempt -> members.findByKakaoSubject(attempt.getKakaoSubject()))
-                            .isPresent()));
-            if (accountExists) {
-                throw rejected(AUTH_ACCOUNT_ALREADY_EXISTS);
+                throw rejected(AUTH_SIGNUP_TEMPORARILY_UNAVAILABLE);
             }
-            throw rejected(AUTH_SIGNUP_TEMPORARILY_UNAVAILABLE);
         }
-        linkFirstVote(pendingLink.get());
-        return result;
+        throw rejected(AUTH_SIGNUP_TEMPORARILY_UNAVAILABLE);
+    }
+
+    private SignupResult completeSignup(
+            byte[] signupDigest,
+            byte[] visitorDigest,
+            String visitorId,
+            KakaoSignupRequest request,
+            String nickname,
+            AtomicReference<PendingLink> pendingLink) {
+
+        Instant now = clock.instant();
+
+        if (attempts.consumeSignupToken(signupDigest, visitorDigest, now) != 1) {
+            throw rejected(AUTH_SIGNUP_SESSION_INVALID);
+        }
+
+        OauthLoginAttempt attempt =
+                attempts.findBySignupTokenDigest(signupDigest).orElseThrow(() -> rejected(AUTH_SIGNUP_SESSION_INVALID));
+
+        Map<MemberQuery.AgreementType, String> versions = validateAgreements(request);
+        int imgProfile = validateProfileImage(request.imgProfile());
+        String subject = attempt.getKakaoSubject();
+
+        if (members.findByKakaoSubject(subject).isPresent()) {
+            throw rejected(AUTH_ACCOUNT_ALREADY_EXISTS);
+        }
+
+        long deviceId = visitors.findOrCreate(visitorId);
+        boolean eligible = !withdrawals.bonusRestricted(subject, now);
+
+        var member = members.registerKakaoMember(subject, deviceId, versions, now, eligible, imgProfile, nickname);
+
+        attendances.attendOnSignup(member.id(), deviceId, eligible);
+        String refreshToken = refreshTokens.issueInitial(member.id(), deviceId, now);
+        String accessToken = accessTokens.issue(member.id(), deviceId, now);
+
+        pendingLink.set(new PendingLink(member.id(), deviceId, now));
+
+        var body = new KakaoSignupResponse(attempt.getReturnTo(), member.nickname(), accessToken);
+        return new SignupResult(body, refreshToken, settings.refreshTtl());
     }
 
     private record PendingLink(long memberId, long deviceId, Instant loginCompletedAt) {}

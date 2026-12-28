@@ -11,6 +11,7 @@ import com.swyp.vs.member.dto.response.MyPollCountResponse;
 import com.swyp.vs.member.repository.ConsentRepository;
 import com.swyp.vs.member.repository.LevelRepository;
 import com.swyp.vs.member.repository.MemberRepository;
+import com.swyp.vs.member.repository.NicknameWordRepository;
 import com.swyp.vs.reward.RewardQuery;
 import java.time.Instant;
 import java.util.List;
@@ -32,6 +33,7 @@ public class MemberService implements MemberQuery {
     private final LevelRepository levels;
     private final NicknameGenerator nicknameGenerator;
     private final RewardQuery rewards;
+    private final NicknameWordRepository nicknameWords;
 
     /**
      * 카카오 회원번호로 기존 회원 조회한다.
@@ -43,23 +45,43 @@ public class MemberService implements MemberQuery {
     }
 
     /**
+     * 사용 가능한 닉네임들을 조회한다.
+     */
+    @Override
+    public Optional<String> findSignupNicknameCandidate() {
+        return nicknameGenerator.findAvailable();
+    }
+    /**
+     * 가입 트랜잭션 안에서 사용하는, 닉네임 guard 에 lock 을 건다. -> 닉네임이 비어있는지 확인
+     */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockAndCheckSignupNickname(String nickname) {
+        nicknameWords
+                .lockNicknameGuard(nickname)
+                .orElseThrow(() -> new IllegalStateException("가입 닉네임의 guard 행이 없습니다."));
+
+        // 닉네임이 비어있는지 확인
+        return !members.existsByNickname(nickname);
+    }
+
+    /**
      * 가입에 필요한 기본 레벨과 이미지, 닉네임으로 회원을 등록한다.
      * 약관 동의 이력을 저장하고 인증 처리에 필요한 회원 정보를 반환한다.
      */
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.MANDATORY)
     public Account registerKakaoMember(
             String subject,
             long deviceId,
             Map<AgreementType, String> versions,
             Instant now,
             boolean firstBonusEligible,
-            int imgProfile) {
+            int imgProfile,
+            String nickname) {
 
         var level = levels.findByLevelNumber(DEFAULT_LEVEL_NUMBER)
                 .orElseThrow(() -> new IllegalStateException("가입 기본 레벨이 없습니다."));
-
-        String nickname = nicknameGenerator.generateAvailable();
 
         Member member = new Member(subject, nickname, deviceId, level.getId(), imgProfile);
 

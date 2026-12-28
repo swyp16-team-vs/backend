@@ -8,15 +8,24 @@ public interface MemberQuery {
     // 카카오 회원번호로 기존 회원을 조회한다.
     Optional<Account> findByKakaoSubject(String subject);
 
-    // 가입에 필요한 기본레벨, 이미지, 닉네임으로 회원 등록
-    // 약관 동의 이력을 저장, 회원정보 반환
+    /**
+     * 회원 가입 시, 닉네임 결정.
+     */
+    // 후보를 조회, lock은 걸지 않는다.
+    Optional<String> findSignupNicknameCandidate();
+
+    // guard 를 잠그고, 점유 여부를 확인
+    // true면 트랜잭션 종료까지 해당 이름의 guard를 보유한다.
+    boolean lockAndCheckSignupNickname(String nickname);
+
     Account registerKakaoMember(
             String subject,
             long deviceId,
             Map<AgreementType, String> versions,
             Instant now,
             boolean firstBonusEligible,
-            int imgProfile);
+            int imgProfile,
+            String nickname);
 
     enum AgreementType {
         MINIMUM_AGE,

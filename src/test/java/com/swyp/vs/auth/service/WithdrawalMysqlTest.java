@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.swyp.vs.DatabaseCleaner;
+import com.swyp.vs.TestMemberRegistration;
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.auth.dto.request.KakaoSignupRequest;
 import com.swyp.vs.auth.exception.AuthErrorCode;
@@ -18,7 +19,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.AfterEach;
@@ -121,16 +121,9 @@ class WithdrawalMysqlTest {
      */
     private MemberQuery.Account register(String subject, long deviceId) {
         Instant now = Instant.now();
-        return memberQuery.registerKakaoMember(
-                subject,
-                deviceId,
-                Map.of(
-                        MemberQuery.AgreementType.MINIMUM_AGE, "v1",
-                        MemberQuery.AgreementType.TERMS, "v1",
-                        MemberQuery.AgreementType.PRIVACY, "v1"),
-                now,
-                !service.bonusRestricted(subject, now),
-                1);
+
+        return TestMemberRegistration.register(
+                memberQuery, tx, subject, deviceId, now, !service.bonusRestricted(subject, now));
     }
 
     /**

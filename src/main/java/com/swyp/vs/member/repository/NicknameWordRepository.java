@@ -39,4 +39,13 @@ public interface NicknameWordRepository extends Repository<NicknameWord, Long> {
         AND CAST(CONCAT(adjective.word, ' ', animal.word) AS BINARY) = CAST(:nickname AS BINARY)
         """, nativeQuery = true)
     long countMatchingNickname(@Param("nickname") String nickname);
+
+    // 변경 대상이 되는 닉네임에 lock 을 건다.
+    @Query(value = """
+        SELECT nickname
+        FROM nickname_guard
+        WHERE nickname = :nickname
+        FOR UPDATE
+""", nativeQuery = true)
+    Optional<String> lockNicknameGuard(@Param("nickname") String nickname);
 }

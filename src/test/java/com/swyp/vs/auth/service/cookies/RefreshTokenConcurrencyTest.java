@@ -3,11 +3,11 @@ package com.swyp.vs.auth.service.cookies;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.swyp.vs.DatabaseCleaner;
+import com.swyp.vs.TestMemberRegistration;
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.member.MemberQuery;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -59,16 +59,7 @@ class RefreshTokenConcurrencyTest {
                     (2, UNHEX(SHA2('refresh-device-2', 256)))
                 """);
 
-        memberId = members.registerKakaoMember(
-                        "123",
-                        1L,
-                        Map.of(
-                                MemberQuery.AgreementType.MINIMUM_AGE, "v1",
-                                MemberQuery.AgreementType.TERMS, "v1",
-                                MemberQuery.AgreementType.PRIVACY, "v1"),
-                        Instant.now(),
-                        true,
-                        1)
+        memberId = TestMemberRegistration.register(members, tx, "123", 1L, Instant.now(), true)
                 .id();
     }
 

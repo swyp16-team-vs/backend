@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 public interface MemberRepository extends JpaRepository<Member, Long> {
     // 카카오 콜백 -> 이미 가입한 사용자가 있는지 확인.
     Optional<Member> findByKakaoSubject(String kakaoSubject);
+
     // 닉네임 중복 여부
     boolean existsByNickname(String nickname);
 
