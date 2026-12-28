@@ -28,6 +28,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,6 +67,12 @@ class VoteOtherOpinionTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private VoteResultQueryService resultQuery;
+
+    @Autowired
+    private OtherOpinionQueryService opinionQuery;
 
     @MockitoBean
     private ModerationService moderation;
@@ -122,14 +131,155 @@ class VoteOtherOpinionTest {
     void 검사를_통과한_기타_의견은_투표와_함께_저장한다() {
         when(moderation.containsProfanity(any())).thenReturn(false);
 
-        service.submit(slug, null, voter, request());
+        // 투표 제출
+        var result = service.submit(slug, null, voter, request());
 
+        // 투표 저장 검증
         assertThat(count("select count(*) from vote where poll_id = ?")).isOne();
-        assertThat(jdbc.queryForObject(
-                        "select o.body from other_opinion o join vote v on v.id = o.vote_id where v.poll_id = ?",
-                        String.class,
-                        pollId))
-                .isEqualTo(OPINION);
+
+        // 기타 의견 본문 저장 검증
+        assertThat(jdbc.queryForObject("""
+            select o.body
+            from other_opinion o
+            join vote v on v.id = o.vote_id
+            where v.poll_id = ?
+            """, String.class, pollId)).isEqualTo(OPINION);
+
+        assertThat(count("select juror_number from other_opinion where poll_id = ?"))
+                .isOne();
+
+        // 투표 제출 응답의 닉네임 검증
+        assertThat(result.otherOpinions()).hasSize(1);
+
+        assertThat(result.otherOpinions().getFirst().nickname()).isEqualTo("배심원1");
+
+        // 판결 결과 조회 응답의 닉네임 검증
+        assertThat(resultQuery
+                        .getResult(slug, null, voter)
+                        .otherOpinions()
+                        .getFirst()
+                        .nickname())
+                .isEqualTo("배심원1");
+
+        // 기타 의견 조회 응답의 닉네임 검증
+        assertThat(opinionQuery
+                        .getOpinions(slug, null, voter, null)
+                        .data()
+                        .otherOpinions()
+                        .getFirst()
+                        .nickname())
+                .isEqualTo("배심원1");
+    }
+
+    @Test
+    void 동시_제출된_같은_사연의_기타_의견은_연속된_번호를_갖는다() throws Exception {
+
+        when(moderation.containsProfanity(any())).thenReturn(false);
+
+        long secondVoter = insertDevice();
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+
+            var first = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return service.submit(slug, null, voter, request());
+            });
+
+            var second = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return service.submit(slug, null, secondVoter, request());
+            });
+
+            try {
+                assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            } finally {
+                start.countDown();
+            }
+
+            first.get(20, TimeUnit.SECONDS);
+            second.get(20, TimeUnit.SECONDS);
+
+            assertThat(count("select count(*) from other_opinion where poll_id = ?"))
+                    .isEqualTo(2);
+
+            assertThat(jdbc.queryForList(
+                            "select juror_number from other_opinion where poll_id = ? order by juror_number",
+                            Long.class,
+                            pollId))
+                    .containsExactly(1L, 2L);
+
+        } finally {
+            jdbc.update("delete from poll where id = ?", pollId);
+
+            jdbc.update("delete from device where id = ?", secondVoter);
+        }
+    }
+
+    @Test
+    void 삭제된_의견의_번호를_재사용하지_않는다() {
+        service.submit(slug, null, voter, request());
+        jdbc.update("delete from other_opinion where poll_id = ?", pollId);
+
+        transactions.executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            var result = service.submit(slug, null, insertDevice(), request());
+            assertThat(count("select juror_number from other_opinion where poll_id = ?"))
+                    .isEqualTo(2);
+            assertThat(result.otherOpinions().getFirst().nickname()).isEqualTo("배심원2");
+        });
+    }
+
+    @Test
+    void 투표가_롤백되면_배심원_번호도_롤백된다() {
+        transactions.executeWithoutResult(status -> {
+            service.submit(slug, null, voter, request());
+            status.setRollbackOnly();
+        });
+        assertThat(count("select last_juror_number from poll where id = ?")).isZero();
+        assertThat(count("select count(*) from vote where poll_id = ?")).isZero();
+    }
+
+    @Test
+    void 기존_회원과_비회원_표시명과_신규_번호가_세_응답에서_일치한다() {
+        transactions.executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            long memberDevice = insertDevice();
+            jdbc.update("""
+                    INSERT INTO member (kakao_subject, nickname, device_id, level_id)
+                    SELECT ?, '기존 수달', ?, level_id FROM member WHERE id = ?
+                    """, UUID.randomUUID().toString(), memberDevice, AiMemberFixture.ID);
+            long memberId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+            insertOldOpinion(memberDevice, memberId);
+            insertOldOpinion(insertDevice(), null);
+
+            var preview = service.submit(slug, null, voter, request()).otherOpinions();
+            assertThat(preview).extracting("nickname").containsExactly("배심원1", "비회원", "기존 수달");
+            assertThat(resultQuery.getResult(slug, null, voter).otherOpinions()).isEqualTo(preview);
+            var page = opinionQuery.getOpinions(slug, null, voter, null).data();
+            assertThat(page.totalCount()).isEqualTo(3);
+            assertThat(page.otherOpinions()).isEqualTo(preview);
+            assertThat(opinionQuery
+                            .getOpinions(slug, null, voter, preview.get(1).publicId())
+                            .data()
+                            .otherOpinions())
+                    .containsExactly(preview.getLast());
+        });
+    }
+
+    private void insertOldOpinion(long deviceId, Long memberId) {
+        jdbc.update("""
+                INSERT INTO vote (device_id, member_id, poll_id, decision_value, input_mode, read_full)
+                VALUES (?, ?, ?, 10, 'BUTTON', FALSE)
+                """, deviceId, memberId, pollId);
+        jdbc.update("""
+                INSERT INTO other_opinion (vote_id, public_id, device_id, member_id, body, created_at)
+                VALUES (LAST_INSERT_ID(), ?, ?, ?, ?, '2025-01-01')
+                """, com.swyp.vs.common.id.RandomIds.generate(), deviceId, memberId, OPINION);
     }
 
     private SubmitVoteRequest request() {

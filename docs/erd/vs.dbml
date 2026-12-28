@@ -158,6 +158,7 @@ Table poll {
   option_a varchar(255) [not null]
   option_b varchar(255) [not null]
   body text [not null]
+  last_juror_number bigint [not null, default:0]  //이 사연에서 마지막으로 발급한 배심원 번호
   visibility varchar(16) [not null] //공개여부
   revision int [not null, default: 1]
   created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
@@ -308,14 +309,19 @@ Table vote_reason_option {
 }
 
 Table other_opinion {
-  //투표할 때 적는 기타 의견
-  vote_id bigint [not null, pk]
-  public_id char(22) [not null, unique] //신고, 운영 조치 API에 노출하는 외부 식별자(랜덤)
+  vote_id bigint [pk, not null]
+  poll_id bigint [null]
+  juror_number bigint [null]
+  public_id char(22) [not null, unique]
   member_id bigint [null]
-  device_id bigint [null] //비회원도 기타 의견 작성 가능함.
+  device_id bigint [null]
   body longtext [not null]
   visibility varchar(16) [not null, default: 'PUBLIC']
   created_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
+
+  indexes {
+    (poll_id, juror_number) [unique]
+  }
 
   checks {
     `visibility IN ('PUBLIC', 'HIDDEN', 'DELETED')`
@@ -497,7 +503,8 @@ Ref: vote.share_link_id > share_link.id [delete: set null]
 Ref: vote_reason_option.(poll_id, vote_id) > vote.(poll_id, id) [delete: cascade]
 Ref: vote_reason_option.(poll_id, reason_option_id) > reason_option.(poll_id, id) [delete: cascade]
 
-Ref: vote.id - other_opinion.vote_id [delete: cascade]
+Ref: other_opinion.vote_id > vote.id [delete: cascade]
+Ref: other_opinion.(poll_id, vote_id) > vote.(poll_id, id) [delete: cascade]
 Ref: other_opinion.member_id > member.id [delete: cascade] //남의 사연에 쓴 기타 의견은 삭제
 Ref: other_opinion.device_id > device.id [delete: restrict]
 

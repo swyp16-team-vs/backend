@@ -94,8 +94,10 @@ public class VoteSubmissionService {
         voteReasonOptionRepository.saveAll(selectedOptions);
 
         if (request.otherOpinion() != null) {
-            otherOpinionRepository.save(
-                    OtherOpinion.create(vote.getId(), memberId, deviceId, request.otherOpinion(), now));
+            long jurorNumber = pollQuery.issueJurorNumberForLockedPoll(poll.id());
+
+            otherOpinionRepository.save(OtherOpinion.create(
+                    vote.getId(), poll.id(), memberId, deviceId, jurorNumber, request.otherOpinion(), now));
         }
 
         // 같은 영속성 컨텍스트의 투표·이유·의견을 집계 쿼리 전에 DB에 반영한다.

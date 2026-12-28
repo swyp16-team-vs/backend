@@ -17,7 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
-public class WithdrawalProcessor {
+public class WithdrawalProcessor { // 이미 접수된 탈퇴를 끝까지 처리하는 클래스
 
     private final MemberQuery members;
     private final WithdrawalGuardRepository withdrawals;
@@ -32,6 +32,7 @@ public class WithdrawalProcessor {
      */
     public void process(long id) {
 
+        // 이미 열려있는 트랜잭션이 있는지 확인한다.
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
 
             throw new IllegalStateException("탈퇴 처리에 외부 트랜잭션이 있습니다.");
@@ -41,6 +42,7 @@ public class WithdrawalProcessor {
 
         // 회원 행과 탈퇴 기록을 잠그고 처리 기한을 예약한다.
         Job job = transaction.execute(status -> {
+            // 회원행을 먼저 잠그고 탈퇴 기록을 찾는다.
             var guard = lock(id);
 
             if (guard == null) {

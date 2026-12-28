@@ -24,6 +24,8 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
 
         String getNickname();
 
+        Long getJurorNumber();
+
         String getBody();
 
         LocalDateTime getCreatedAt();
@@ -43,6 +45,7 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
                        WHEN v.decision_value < 5 THEN 'B'
                        ELSE 'NEUTRAL'
                    END AS side,
+                   o.juror_number AS jurorNumber,
                    COALESCE(m.nickname, '비회원') AS nickname,
                    o.body AS body,
                    o.created_at AS createdAt
