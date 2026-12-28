@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.swyp.vs.auth.config.AuthProperties;
+import com.swyp.vs.auth.config.JwtProperties;
 import com.swyp.vs.auth.controller.LoginUserArgumentResolver;
 import com.swyp.vs.auth.service.WithdrawalService;
 import com.swyp.vs.auth.service.jwt.JwtAccessTokenIssuer;
@@ -76,7 +77,8 @@ class MemberControllerTest {
 
         String secret = Base64.getEncoder().encodeToString(new byte[32]);
 
-        accessTokens = new JwtAccessTokenIssuer(secret, "test-issuer", Duration.ofMinutes(30), clock);
+        accessTokens =
+                new JwtAccessTokenIssuer(new JwtProperties(secret, "test-issuer", Duration.ofMinutes(30)), clock);
 
         AuthProperties properties = new AuthProperties(
                 URI.create(ORIGIN),
