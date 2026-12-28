@@ -3,6 +3,7 @@ package com.swyp.vs.auth.service.jwt;
 import static com.swyp.vs.auth.exception.AuthErrorCode.AUTH_ACCESS_TOKEN_EXPIRED;
 import static com.swyp.vs.auth.exception.AuthErrorCode.AUTH_REQUIRED;
 
+import com.swyp.vs.auth.config.JwtProperties;
 import com.swyp.vs.common.exception.BusinessException;
 import java.time.Clock;
 import java.time.Duration;
@@ -10,7 +11,6 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
 import javax.crypto.spec.SecretKeySpec;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
@@ -28,48 +28,21 @@ public class JwtAccessTokenIssuer {
 
     private static final String EXPIRED_TOKEN_CODE = "access_token_expired";
 
-    private final JwtEncoder encoder;
-    private final String issuer;
     private final Duration accessTtl;
     private final JwtDecoder decoder;
+    private final JwtEncoder encoder;
+    private final String issuer;
 
     /**
      * JWT 액세스 토큰을 발급하고 검증하는 데 사용할
      * encoder와 decoder를 준비한다.
      */
-    public JwtAccessTokenIssuer(
-            @Value("${auth.jwt.secret}") String secret,
-            @Value("${auth.jwt.issuer}") String issuer,
-            @Value("${auth.jwt.access-ttl}") Duration accessTtl,
-            Clock clock) {
+    public JwtAccessTokenIssuer(JwtProperties properties, Clock clock) {
+        String secret = properties.secret();
+        this.issuer = properties.issuer();
+        this.accessTtl = properties.accessTtl();
 
-        if (issuer == null || issuer.isBlank()) {
-            throw new IllegalArgumentException("JWT_ISSUER는 필수입니다.");
-        }
-
-        if (secret == null || secret.isBlank()) {
-            throw new IllegalArgumentException("JWT_SECRET은 필수입니다.");
-        }
-
-        byte[] key;
-
-        try {
-            key = Base64.getDecoder().decode(secret);
-
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("JWT_SECRET은 Base64 형식이어야 합니다.");
-        }
-
-        if (key.length < 32) {
-            throw new IllegalArgumentException("JWT_SECRET은 Base64 디코딩 후 최소 32바이트여야 합니다.");
-        }
-
-        if (accessTtl == null || !accessTtl.isPositive()) {
-            throw new IllegalArgumentException("JWT_ACCESS_TTL은 0보다 커야 합니다.");
-        }
-
-        this.issuer = issuer;
-        this.accessTtl = accessTtl;
+        byte[] key = Base64.getDecoder().decode(secret);
 
         var signingKey = new SecretKeySpec(key, "HmacSHA256");
 
@@ -128,7 +101,6 @@ public class JwtAccessTokenIssuer {
 
     /**
      * 추가: 로그인이 필수인 API에서 사용하는 인증 메서드.
-     *
      * 정상 토큰이면 회원 ID와 기기 ID를 반환한다.
      * 인증 실패 시 원인에 따라 비즈니스 예외를 발생시킨다.
      */
