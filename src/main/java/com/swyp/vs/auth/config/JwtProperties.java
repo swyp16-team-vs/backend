@@ -48,4 +48,13 @@ public record JwtProperties(
     public boolean isAccessTtlPositive() {
         return accessTtl == null || accessTtl.isPositive();
     }
+
+    /**
+     * 설정 객체 출력 시 인증 키가 로그에 노출되지 않도록 한다.
+     */
+    @Override
+    public String toString() {
+        return "JwtProperties[secret=REDACTED]";
+    }
+
 }
