@@ -54,6 +54,9 @@ public interface PollQuery {
     /** 아직 마감 처리하지 않았을 때만 마감 시각을 남기고 영향 행 수를 반환한다. 사연 행을 잠그므로 트랜잭션의 마지막에 부른다. */
     int markFinalized(long pollId, Instant now);
 
+    /**같은 트랜잭션에서 이미 쓰기 잠금을 획득한 사연의 다음 배심원 번호를 발급한다.*/
+    long issueJurorNumberForLockedPoll(long pollId);
+
     /**
      * @param finalized 이미 마감 처리했는지
      * @param aiDecisionValue READY인 AI 판결이 없으면 null

@@ -92,7 +92,7 @@ public class WithdrawalService implements WithdrawalQuery { // 공통 탈퇴 접
 
         attempts.invalidatePendingSignupTokens(subject, now);
 
-        register(memberId, subject, now, Source.MEMBER);
+        register(memberId, subject, now, Source.MEMBER); // 회원 행을 먼저 잠그고 기존 탈퇴 기록을 재사용하거나 한 건만 생성한다.
     }
 
     /**
