@@ -65,7 +65,7 @@ public class WithdrawalGuard {
         }
     }
 
-    // 회원과 탍뢰 행을 잠근 상태에서 실행 기한을 예약한다.
+    // 회원과 탈퇴 행을 잠근 상태에서 실행 기한을 예약한다.
     // 작업자가 중단되면 30초 후 다른 작업자가 이어받을 수 있다.
     public boolean claim(Instant now) {
 
