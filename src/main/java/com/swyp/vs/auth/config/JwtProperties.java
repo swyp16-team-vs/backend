@@ -56,5 +56,4 @@ public record JwtProperties(
     public String toString() {
         return "JwtProperties[secret=REDACTED]";
     }
-
 }
