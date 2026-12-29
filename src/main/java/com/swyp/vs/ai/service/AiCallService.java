@@ -79,7 +79,7 @@ public class AiCallService implements TextCheckAiCalls {
                 calls.save(AiCall.pendingTextCheck(memberId, now)).getId());
     }
 
-    // 수정 트랜잭션의 스냅샷에는 reserve가 별도로 커밋한 호출이 보이지 않는다.
+    // 부르는 쪽 트랜잭션의 스냅샷에는 reserve가 별도로 커밋한 호출이 보이지 않는다.
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void succeed(long callId) {

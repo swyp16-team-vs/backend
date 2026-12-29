@@ -61,7 +61,7 @@ public class VoteSubmissionService {
 
         // 포인트 순번과 첫 판결은 회원 단위로 세므로 같은 회원의 투표를 직렬화한다. 투표 INSERT의 FK 잠금보다 먼저, 사연 잠금보다 먼저 잡아
         // 회원 → 사연 순서를 지킨다. 투표 시각도 잠금 뒤에 정해져 순번과 시각 순서가 어긋나지 않는다.
-        // 글쓴이와 공유자 행은 잠그지 않는다. 사연 수정이 사연 → 글쓴이 순으로 잠그므로, 여기서 글쓴이를 먼저 잡으면 서로 막힌다.
+        // 글쓴이와 공유자 행은 잠그지 않는다. 사연 삭제가 사연 → 글쓴이(FK) 순으로 잠그므로, 여기서 글쓴이를 먼저 잡으면 서로 막힌다.
         if (memberId != null && !members.lockForSessionChange(memberId)) {
             throw new IllegalStateException("회원이 없습니다.");
         }

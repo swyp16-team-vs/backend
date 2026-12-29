@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 입력 검사. 검사한 문장은 저장하거나 로그에 남기지 않는다. 외부 AI 호출이 있어 이 서비스에는 트랜잭션을 걸지 않는다. */
+/** 입력 검사. 검사한 문장은 저장하거나 로그에 남기지 않는다. AI를 부르는 검사는 트랜잭션 안에서 부르면 바로 실패한다. */
 @Service
 @RequiredArgsConstructor
 public class ModerationService implements ModerationQuery {
@@ -44,6 +44,7 @@ public class ModerationService implements ModerationQuery {
     }
 
     @Override
+    @Transactional(propagation = Propagation.NEVER)
     public RegistrationCheck checkForRegistration(long memberId, StoryText story, List<String> reasonBodies) {
         Map<String, String> fields = fields(story, reasonBodies);
         requireNoProfanity(fields);
@@ -51,6 +52,7 @@ public class ModerationService implements ModerationQuery {
     }
 
     @Override
+    @Transactional(propagation = Propagation.NEVER)
     public RegistrationCheck checkForEdit(
             long memberId, StoryText changed, StoryText edited, List<String> reasonBodies) {
         Map<String, String> fields = fields(changed, reasonBodies);

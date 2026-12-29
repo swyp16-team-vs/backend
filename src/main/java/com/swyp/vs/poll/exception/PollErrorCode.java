@@ -15,6 +15,7 @@ public enum PollErrorCode implements ErrorCode {
     POLL_ALREADY_CLOSED(HttpStatus.CONFLICT, "이미 마감된 사연입니다."),
     POLL_HAS_VOTES(HttpStatus.CONFLICT, "투표가 시작된 사연은 수정할 수 없습니다."),
     POLL_NOT_EDITABLE(HttpStatus.CONFLICT, "운영진이 검토 중인 사연이라 수정할 수 없습니다."),
+    POLL_EDIT_CONFLICT(HttpStatus.CONFLICT, "그 사이 사연 내용이 바뀌었습니다. 최신 내용을 확인한 뒤 다시 수정해 주세요."),
     POLL_DURATION_ALREADY_PASSED(HttpStatus.BAD_REQUEST, "이미 지난 기한입니다. 다른 기한을 골라 주세요."),
     AI_VERDICT_NOT_RETRYABLE(HttpStatus.CONFLICT, "AI 판결을 다시 시도할 수 없는 상태입니다."),
     AI_VERDICT_ATTEMPTS_EXHAUSTED(HttpStatus.CONFLICT, "더 이상 다시 시도할 수 없어요"),
