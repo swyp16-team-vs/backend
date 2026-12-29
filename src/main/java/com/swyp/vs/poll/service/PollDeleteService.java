@@ -28,7 +28,7 @@ public class PollDeleteService {
     @Transactional
     public void delete(long memberId, String slug) {
         // 수정, AI 판결 재시도와 같은 사연 행 잠금으로 순서를 맞춘다. 잠그지 않으면 늦게 끝난 수정이 삭제 상태를 덮어쓸 수 있다.
-        // 회원 행은 잠그지 않는다. 수정이 사연을 잠근 채 별도 연결에서 회원을 잠그므로, 회원을 먼저 잡으면 감지되지 않는 교착이 생긴다.
+        // 회원 행은 따로 잠그지 않아도 레벨 갱신과 교착이 생기지 않는다.
         // 회수 행 INSERT의 FK 검사가 회원 행에 S 잠금만 건다. 회수는 음수라 레벨 UPDATE(X)로 이어지지 않는다.
         Poll poll = polls.findBySlugForUpdate(slug).orElseThrow(() -> new BusinessException(POLL_NOT_FOUND));
         if (!Long.valueOf(memberId).equals(poll.getAuthorId())) {

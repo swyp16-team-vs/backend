@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -75,6 +76,9 @@ class PollEditServiceTest {
 
     @Autowired
     private PollEditService service;
+
+    @Autowired
+    private PollEditor editor;
 
     @Autowired
     private PollDeleteService deleteService;
@@ -359,23 +363,27 @@ class PollEditServiceTest {
     }
 
     /**
-     * 동시성 : 수정이 사연 행을 잠그고 검사하는 동안 삭제가 들어오면 삭제는 수정이 커밋될 때까지 기다린 뒤 최신 행을 지운다.
+     * 동시성 : 수정이 사연 행을 잠그고 저장하는 동안 삭제가 들어오면 삭제는 수정이 커밋될 때까지 기다린 뒤 최신 행을 지운다.
      * 삭제가 잠그지 않으면 수정 전에 읽은 행 전체로 덮어써 수정 내용이 사라지고 사연과 판결의 revision이 어긋난다.
      */
     @Test
-    void 수정_중에_들어온_삭제는_수정이_끝난_뒤_처리되어_수정_내용을_덮어쓰지_않는다() throws Exception {
-        var checking = new CountDownLatch(1);
+    void 저장_중에_들어온_삭제는_저장이_끝난_뒤_처리되어_수정_내용을_덮어쓰지_않는다() throws Exception {
+        var saving = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        when(moderation.checkForEdit(anyLong(), any(), any(), anyList())).thenAnswer(invocation -> {
-            checking.countDown();
-            release.await(10, TimeUnit.SECONDS);
-            return new RegistrationCheck(false, null);
-        });
+        when(moderation.checkForEdit(anyLong(), any(), any(), anyList()))
+                .thenReturn(new RegistrationCheck(false, ReviewReason.AI_FAILED));
+        // 검토 대상 기록은 사연 행을 잠근 저장 트랜잭션 안에서 한다.
+        doAnswer(invocation -> {
+                    saving.countDown();
+                    return release.await(10, TimeUnit.SECONDS);
+                })
+                .when(moderation)
+                .queueForReview(pollId, slug, ReviewReason.AI_FAILED);
 
         try (var executor = Executors.newFixedThreadPool(2)) {
             Future<EditPollResponse> edit =
                     executor.submit(() -> service.edit(AUTHOR, slug, request("저녁 메뉴", null, REASONS)));
-            assertThat(checking.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(saving.await(10, TimeUnit.SECONDS)).isTrue();
             Future<?> delete = executor.submit(() -> deleteService.delete(AUTHOR, slug));
             // 삭제가 사연 행 잠금이나 UPDATE에서 기다리기 시작할 시간을 준다.
             Thread.sleep(500);
@@ -389,6 +397,31 @@ class PollEditServiceTest {
                 .containsEntry("title", "저녁 메뉴")
                 .containsEntry("revision", 2);
         assertThat(verdictRow()).containsEntry("poll_revision", 2);
+    }
+
+    @Test
+    void 검사하는_사이_저장된_다른_수정과_문구가_겹치지_않으면_거절하지_않는다() {
+        var categoryOnly = new EditPollRequest(null, Category.WORK, null, null, null, null, null, null);
+        var target = editor.prepare(AUTHOR, slug, categoryOnly);
+        service.edit(AUTHOR, slug, request("저녁 메뉴", null, REASONS));
+
+        EditPollResponse response = editor.save(AUTHOR, slug, categoryOnly, target, new RegistrationCheck(false, null));
+
+        assertThat(response.category()).isEqualTo(Category.WORK);
+        assertThat(pollRow()).containsEntry("title", "저녁 메뉴").containsEntry("revision", 2);
+    }
+
+    /** 처음에는 바뀐 문구가 없어 AI가 검사하지 않았는데, 그 사이 다른 수정으로 문구를 바꾸는 요청이 된 경우 */
+    @Test
+    void AI가_검사하지_않은_문구는_저장하지_않는다() {
+        var sameTitle = request("점심 메뉴", null, REASONS);
+        var target = editor.prepare(AUTHOR, slug, sameTitle);
+        service.edit(AUTHOR, slug, request("저녁 메뉴", null, REASONS));
+
+        assertError(
+                () -> editor.save(AUTHOR, slug, sameTitle, target, new RegistrationCheck(false, null)),
+                PollErrorCode.POLL_EDIT_CONFLICT);
+        assertThat(pollRow()).containsEntry("title", "저녁 메뉴").containsEntry("revision", 2);
     }
 
     private static EditPollRequest request(String title, JudgeType judgeType, List<ReasonOptionInput> reasonOptions) {
