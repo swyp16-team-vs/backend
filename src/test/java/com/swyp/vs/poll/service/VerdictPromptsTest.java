@@ -16,11 +16,12 @@ class VerdictPromptsTest {
     @Test
     void 판결_방식마다_마지막_줄에_쓸_내용을_다르게_지시한다() {
         assertThat(prompt(JudgeType.BINARY).instructions())
-                .contains("반대편을 고르기 어려운 까닭")
+                .contains("반대편이 이 사연에서 부족하거나 불리한 점")
                 .doesNotContain("0부터 10까지");
         assertThat(prompt(JudgeType.SCALE).instructions())
                 .contains("그만큼 인정할 만한 사정", "전혀 인정하기 어려운 까닭", "무게가 비슷한 까닭")
-                .doesNotContain("반대편을 고르기 어려운 까닭");
+                .contains("그나마 나은 쪽에 높은 점수")
+                .doesNotContain("반대편이 이 사연에서 부족하거나 불리한 점");
     }
 
     @Test

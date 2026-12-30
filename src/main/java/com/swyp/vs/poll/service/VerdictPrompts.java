@@ -10,7 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 /** AI 판결 프롬프트. 지시문이나 스키마를 바꾸면 VERSION을 올린다. */
 final class VerdictPrompts {
 
-    static final String VERSION = "verdict-v4";
+    static final String VERSION = "verdict-v5";
 
     private static final String COMMON_INSTRUCTIONS = """
             당신은 A/B 사연을 공정하게 판결합니다.
@@ -27,13 +27,14 @@ final class VerdictPrompts {
             """;
 
     private static final String BINARY_INSTRUCTIONS = """
-            decision에는 A와 B 중 손을 들어 줄 쪽을 씁니다.
-            summary의 마지막 1줄에는 반대편을 고르기 어려운 까닭을 내용으로만 씁니다.
+            decision에는 A와 B 중 손을 들어 줄 쪽을 씁니다. 둘 다 싫은 선택지라면 그나마 나은 쪽입니다.
+            summary의 마지막 1줄에는 반대편의 장점이 아니라, 반대편이 이 사연에서 부족하거나 불리한 점을 씁니다.
             """;
 
     private static final String SCALE_INSTRUCTIONS = """
             decision에는 0부터 10까지의 정수를 씁니다. A와 B가 10점을 나눠 가지며, 이 값은 A의 점수입니다.
             10은 완전히 A, 0은 완전히 B, 5는 중립입니다.
+            높은 점수는 더 맞거나 고를 만한 쪽에 줍니다. 둘 다 싫은 선택지라면 더 괴로운 쪽이 아니라 그나마 나은 쪽에 높은 점수를 줍니다.
             근거가 한쪽으로 뚜렷하고 반대편 사정이 거의 없으면 가운데로 모으지 말고 9나 10, 1이나 0을 씁니다.
             반대편에도 이해할 만한 사정이 있으면 그만큼 점수를 나눕니다.
             summary의 마지막 1줄에는 decision이 낮게 본 쪽에서 그만큼 인정할 만한 사정을 씁니다. 7이면 B에서 3만큼 인정할 사정입니다.
