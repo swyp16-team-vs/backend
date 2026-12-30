@@ -18,6 +18,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.MethodParameter;
@@ -73,7 +75,7 @@ class ReasonSuggestionControllerTest {
     @Test
     void 항목_생성의_side가_판결_방식과_다르면_400() throws Exception {
         request("""
-                {"title":"점심 메뉴","judgeType":"SCALE","optionA":"짜장면","optionB":"짬뽕","scope":"ITEM","side":"A"}""")
+                {"title":"점심 메뉴","judgeType":"BINARY","optionA":"짜장면","optionB":"짬뽕","scope":"ITEM","side":"COMMON"}""")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("side"));
         verifyNoInteractions(service);
@@ -84,6 +86,27 @@ class ReasonSuggestionControllerTest {
         request("""
                 {"title":"점심 메뉴","judgeType":"BINARY","optionA":"짜장면","optionB":"짬뽕","scope":"ITEM","side":"A",
                  "existingReasonOptions":[{"side":"A","body":"1"},{"side":"A","body":"2"},{"side":"A","body":"3"}]}""")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("existingReasonOptions"));
+        verifyNoInteractions(service);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"A", "COMMON"})
+    void 정도형_항목_생성은_쪽이_있는_이유와_없는_기존_이유를_모두_받는다(String side) throws Exception {
+        when(service.suggest(anyLong(), any())).thenReturn(new ReasonSuggestionResponse(List.of(), 12));
+
+        request("""
+                {"title":"점심 메뉴","judgeType":"SCALE","optionA":"짜장면","optionB":"짬뽕","scope":"ITEM","side":"%s",
+                 "existingReasonOptions":[{"side":"A","body":"1"},{"side":"B","body":"2"},{"side":"COMMON","body":"3"}]}""".formatted(side)).andExpect(status().isOk());
+    }
+
+    @Test
+    void 정도형도_기존_이유가_모두_5개를_넘으면_400() throws Exception {
+        request("""
+                {"title":"점심 메뉴","judgeType":"SCALE","optionA":"짜장면","optionB":"짬뽕","scope":"ITEM","side":"A",
+                 "existingReasonOptions":[{"side":"B","body":"1"},{"side":"B","body":"2"},{"side":"B","body":"3"},
+                 {"side":"COMMON","body":"4"},{"side":"COMMON","body":"5"},{"side":"COMMON","body":"6"}]}""")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("existingReasonOptions"));
         verifyNoInteractions(service);

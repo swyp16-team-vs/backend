@@ -28,8 +28,9 @@ public @interface ValidReasonScope {
 
     class Validator implements ConstraintValidator<ValidReasonScope, ReasonSuggestionRequest> {
 
-        private static final int BINARY_PER_SIDE = 3;
-        private static final int SCALE_TOTAL = 5;
+        private static final int PER_SIDE = 3;
+        /** 전체 6개에서 다시 만들 항목을 뺀 개수 */
+        private static final int MAX_EXISTING = 5;
 
         @Override
         public boolean isValid(ReasonSuggestionRequest request, ConstraintValidatorContext context) {
@@ -49,14 +50,15 @@ public @interface ValidReasonScope {
                     .map(ReasonSuggestionRequest.ExistingReason::side)
                     .filter(Objects::nonNull)
                     .collect(Collectors.groupingBy(side -> side, Collectors.counting()));
-            boolean tooMany = counts.entrySet().stream().anyMatch(entry -> {
-                if (entry.getKey() == Side.COMMON) {
-                    return entry.getValue() > SCALE_TOTAL;
-                }
-                // 다시 만들 항목이 빠지므로 같은 쪽은 2개까지다.
-                int max = entry.getKey() == request.side() ? BINARY_PER_SIDE - 1 : BINARY_PER_SIDE;
-                return entry.getValue() > max;
-            });
+            boolean tooMany = existing.size() > MAX_EXISTING
+                    || counts.entrySet().stream().anyMatch(entry -> {
+                        if (entry.getKey() == Side.COMMON) {
+                            return false;
+                        }
+                        // 다시 만들 항목이 빠지므로 같은 쪽은 2개까지다.
+                        int max = entry.getKey() == request.side() ? PER_SIDE - 1 : PER_SIDE;
+                        return entry.getValue() > max;
+                    });
             return !tooMany || reject(context, "existingReasonOptions");
         }
 

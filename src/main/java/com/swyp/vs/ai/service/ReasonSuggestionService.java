@@ -2,7 +2,6 @@ package com.swyp.vs.ai.service;
 
 import com.swyp.vs.ai.AiCallException;
 import com.swyp.vs.ai.AiTextClient;
-import com.swyp.vs.ai.domain.JudgeType;
 import com.swyp.vs.ai.domain.ReasonScope;
 import com.swyp.vs.ai.domain.Side;
 import com.swyp.vs.ai.dto.request.ReasonSuggestionRequest;
@@ -88,6 +87,7 @@ public class ReasonSuggestionService {
                 return false;
             }
             String body = reason.body().strip();
+            // 프롬프트는 40자 이내로 요청하지만, 조금 넘었다고 실패시키지 않도록 저장 상한으로만 거른다.
             return !body.isEmpty() && body.codePointCount(0, body.length()) <= 100;
         });
         if (!everyBodyValid) {
@@ -103,15 +103,14 @@ public class ReasonSuggestionService {
             return counts.equals(Map.of(request.side(), 1L))
                     && !existing.contains(normalize(reasons.getFirst().body()));
         }
-        return request.judgeType() == JudgeType.BINARY
-                ? counts.equals(Map.of(Side.A, 3L, Side.B, 3L))
-                : counts.equals(Map.of(Side.COMMON, 6L));
+        return counts.equals(Map.of(Side.A, 3L, Side.B, 3L));
     }
 
-    /** 전체 생성 결과를 재사용할 수 있는지 확인하기 위해 요청 입력의 SHA-256 해시를 만든다. */
+    /** 전체 생성 결과를 재사용할 수 있는지 확인하기 위해 프롬프트 버전과 요청 입력의 SHA-256 해시를 만든다. */
     private static byte[] hash(ReasonSuggestionRequest request) {
         // 정규화한 값에는 줄바꿈이 남지 않아 구분자로 쓸 수 있다.
         String joined = Stream.of(
+                        ReasonPrompts.VERSION,
                         request.title(),
                         request.judgeType().name(),
                         request.optionA(),
