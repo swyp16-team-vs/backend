@@ -181,7 +181,7 @@ Table poll {
   }
 
   checks {
-    `category IN ('FRIEND', 'LOVE', 'FAMILY', 'SCHOOL', 'WORK', 'DAILY')`
+    `category IN ('FRIEND', 'LOVE', 'FAMILY', 'SCHOOL', 'WORK', 'DAILY', 'HOBBY', 'HUMOR', 'ETC')`
     `judge_type IN ('BINARY', 'SCALE')`
     `visibility IN ('PUBLIC', 'PENDING', 'HIDDEN', 'DELETED')`
     `(visibility = 'DELETED') = (deleted_at IS NOT NULL)` //삭제 상태와 삭제 시각이 서로 맞아야 한다

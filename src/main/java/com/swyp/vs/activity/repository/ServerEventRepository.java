@@ -22,7 +22,7 @@ public interface ServerEventRepository extends JpaRepository<ServerEvent, Long> 
                    COALESCE(SUM(e.reason_selected), 0) AS reasonSelected,
                    COALESCE(SUM(e.other_opinion), 0) AS otherOpinion,
                    COALESCE(SUM(e.category = :category), 0) AS sameCategory,
-                   COUNT(DISTINCT e.category) AS categories,
+                   COUNT(DISTINCT NULLIF(e.category, 'ETC')) AS categories,
                    COALESCE(SUM(HOUR(e.occurred_at + INTERVAL 9 HOUR) < :dawnEndHour), 0) AS dawn
             FROM server_event e
             WHERE e.member_id = :memberId AND e.event_type = :eventType
