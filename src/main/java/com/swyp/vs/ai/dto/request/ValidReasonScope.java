@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-/** scope가 ITEM일 때의 side, existingReasonOptions가 판결 방식과 맞는지 확인한다. */
+/** scope가 ITEM일 때 title이 있는지, side와 existingReasonOptions가 판결 방식과 맞는지 확인한다. */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = ValidReasonScope.Validator.class)
@@ -36,6 +36,9 @@ public @interface ValidReasonScope {
         public boolean isValid(ReasonSuggestionRequest request, ConstraintValidatorContext context) {
             if (request.judgeType() == null || request.scope() != ReasonScope.ITEM) {
                 return true;
+            }
+            if (request.title() == null) {
+                return reject(context, "title");
             }
             if (request.side() == null || !request.side().matches(request.judgeType())) {
                 return reject(context, "side");

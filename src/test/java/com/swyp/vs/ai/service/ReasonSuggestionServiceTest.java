@@ -9,7 +9,9 @@ import static org.mockito.Mockito.when;
 
 import com.swyp.vs.TestcontainersConfiguration;
 import com.swyp.vs.ai.AiCallException;
+import com.swyp.vs.ai.AiPrompt;
 import com.swyp.vs.ai.AiTextClient;
+import com.swyp.vs.ai.domain.Category;
 import com.swyp.vs.ai.domain.JudgeType;
 import com.swyp.vs.ai.domain.ReasonScope;
 import com.swyp.vs.ai.domain.Side;
@@ -26,6 +28,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -146,17 +149,78 @@ class ReasonSuggestionServiceTest {
         verify(client, times(1)).generateJson(any());
     }
 
+    @Test
+    void 제목이_없으면_카테고리와_함께_보내_제목과_이유를_한_번에_받는다() {
+        when(client.generateJson(any())).thenReturn(withTitle(" 점심 뭐 먹을까? "));
+
+        var first = service.suggest(ID, first(Category.DAILY));
+        var again = service.suggest(ID, first(Category.DAILY));
+
+        assertThat(first.title()).isEqualTo("점심 뭐 먹을까?");
+        assertThat(first.reasonOptions()).hasSize(6);
+        assertThat(first.remainingToday()).isEqualTo(14);
+        assertThat(again).isEqualTo(first);
+        var prompt = ArgumentCaptor.forClass(AiPrompt.class);
+        verify(client, times(1)).generateJson(prompt.capture());
+        assertThat(prompt.getValue().input()).contains("\"category\":\"DAILY\"").doesNotContain("\"title\"");
+        assertThat(prompt.getValue().schema().toString()).contains("title");
+    }
+
+    @Test
+    void 제목이_있으면_이유만_요청하고_AI가_제목을_보내도_무시한다() {
+        when(client.generateJson(any())).thenReturn(withTitle("AI가 바꾼 제목?"));
+
+        assertThat(service.suggest(ID, all("내가 쓴 제목")).title()).isNull();
+
+        var prompt = ArgumentCaptor.forClass(AiPrompt.class);
+        verify(client).generateJson(prompt.capture());
+        assertThat(prompt.getValue().input()).contains("내가 쓴 제목");
+        assertThat(prompt.getValue().schema().toString()).doesNotContain("title");
+    }
+
+    @Test
+    void 카테고리가_바뀌면_다시_생성한다() {
+        when(client.generateJson(any())).thenReturn(withTitle("점심 뭐 먹을까?"));
+
+        service.suggest(ID, first(Category.DAILY));
+        service.suggest(ID, first(Category.HUMOR));
+
+        verify(client, times(2)).generateJson(any());
+    }
+
+    @Test
+    void 만든_제목이_없거나_등록할_수_없는_길이면_실패한다() {
+        when(client.generateJson(any()))
+                .thenReturn(json("A", "A", "A", "B", "B", "B"))
+                .thenReturn(withTitle(" ? "))
+                .thenReturn(withTitle("가".repeat(101)));
+
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> service.suggest(ID, first(null))).isInstanceOf(BusinessException.class);
+        }
+        assertThat(statuses()).containsExactly("FAILED", "FAILED", "FAILED");
+    }
+
+    private static ReasonSuggestionRequest first(Category category) {
+        return new ReasonSuggestionRequest(null, category, JudgeType.BINARY, "짜장면", "짬뽕", null, null, null, null);
+    }
+
+    private static String withTitle(String title) {
+        return json("A", "A", "A", "B", "B", "B").replaceFirst("\\{", "{\"title\":\"" + title + "\",");
+    }
+
     private static ReasonSuggestionRequest scale(String title) {
-        return new ReasonSuggestionRequest(title, JudgeType.SCALE, "짜장면", "짬뽕", null, null, null, null);
+        return new ReasonSuggestionRequest(title, null, JudgeType.SCALE, "짜장면", "짬뽕", null, null, null, null);
     }
 
     private static ReasonSuggestionRequest all(String title) {
-        return new ReasonSuggestionRequest(title, JudgeType.BINARY, "짜장면", "짬뽕", null, null, null, null);
+        return new ReasonSuggestionRequest(title, null, JudgeType.BINARY, "짜장면", "짬뽕", null, null, null, null);
     }
 
     private static ReasonSuggestionRequest item(String existing) {
         return new ReasonSuggestionRequest(
                 "점심 메뉴",
+                null,
                 JudgeType.BINARY,
                 "짜장면",
                 "짬뽕",

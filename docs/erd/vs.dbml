@@ -247,8 +247,8 @@ Table ai_call { //ai_reason_call에서 이름 변경: 이유 생성과 AI 텍스
   poll_id bigint
   type varchar(16) [not null, default: 'REASON'] //REASON(이유 생성, 하루 15회와 하루 실패 10회), TEXT_CHECK(AI 텍스트 검사, 하루 10회)
   status varchar(20) [not null, default: 'PENDING']
-  input_hash binary(32) [null] // 제목, 판결 방식, A, B, 설명을 정규화한 SHA-256. 같은 입력의 재호출을 막는 데 사용
-  result json [null] //이유 생성 결과. 직전 전체 생성과 입력이 같으면 그대로 응답 (READY일 때만 저장)
+  input_hash binary(32) [null] // 프롬프트 버전, 제목, 카테고리, 판결 방식, A, B, 설명을 정규화한 SHA-256. 같은 입력의 재호출을 막는 데 사용
+  result json [null] //제목(첫 생성만)과 이유 생성 결과. 직전 전체 생성과 입력이 같으면 그대로 응답 (READY일 때만 저장)
   requested_at datetime(6) [not null, default: `CURRENT_TIMESTAMP(6)`]
 
   indexes {

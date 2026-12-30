@@ -50,14 +50,15 @@ class ReasonSuggestionControllerTest {
     }
 
     @Test
-    void 생성한_이유와_남은_횟수를_돌려준다() throws Exception {
+    void 제목과_카테고리_없이도_생성한_제목과_이유와_남은_횟수를_돌려준다() throws Exception {
         when(service.suggest(anyLong(), any()))
-                .thenReturn(
-                        new ReasonSuggestionResponse(List.of(new ReasonSuggestionResponse.Reason(Side.A, "든든해요")), 12));
+                .thenReturn(new ReasonSuggestionResponse(
+                        "점심 뭐 먹을까?", List.of(new ReasonSuggestionResponse.Reason(Side.A, "든든해요")), 12));
 
         request("""
-                {"title":"점심 메뉴","judgeType":"BINARY","optionA":"짜장면","optionB":"짬뽕"}""")
+                {"judgeType":"BINARY","optionA":"짜장면","optionB":"짬뽕"}""")
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("점심 뭐 먹을까?"))
                 .andExpect(jsonPath("$.data.reasonOptions[0].side").value("A"))
                 .andExpect(jsonPath("$.data.remainingToday").value(12));
     }
@@ -68,6 +69,15 @@ class ReasonSuggestionControllerTest {
                 {"title":"점","judgeType":"BINARY","optionA":"짜장면","optionB":"짬뽕"}""")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON_VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errors[0].field").value("title"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void 항목_생성에_제목이_없으면_400() throws Exception {
+        request("""
+                {"judgeType":"BINARY","optionA":"짜장면","optionB":"짬뽕","scope":"ITEM","side":"A"}""")
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("title"));
         verifyNoInteractions(service);
     }
@@ -94,7 +104,7 @@ class ReasonSuggestionControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"A", "COMMON"})
     void 정도형_항목_생성은_쪽이_있는_이유와_없는_기존_이유를_모두_받는다(String side) throws Exception {
-        when(service.suggest(anyLong(), any())).thenReturn(new ReasonSuggestionResponse(List.of(), 12));
+        when(service.suggest(anyLong(), any())).thenReturn(new ReasonSuggestionResponse(null, List.of(), 12));
 
         request("""
                 {"title":"점심 메뉴","judgeType":"SCALE","optionA":"짜장면","optionB":"짬뽕","scope":"ITEM","side":"%s",
