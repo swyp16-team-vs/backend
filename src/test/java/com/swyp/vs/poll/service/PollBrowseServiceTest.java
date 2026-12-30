@@ -108,7 +108,7 @@ class PollBrowseServiceTest {
                 .containsEntry(Category.LOVE, 1L)
                 .containsEntry(Category.DAILY, 1L)
                 .containsEntry(Category.WORK, 0L)
-                .hasSize(6);
+                .hasSize(9);
     }
 
     @Test

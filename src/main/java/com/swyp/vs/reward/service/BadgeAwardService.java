@@ -42,7 +42,9 @@ public class BadgeAwardService implements BadgeAwarder {
         addIf(satisfied, stats.reasonSelected() >= thresholds.reasons(), BadgeCode.REASON_10);
         addIf(satisfied, stats.fullRead() >= thresholds.fullReads(), BadgeCode.FULL_READ_8);
         addIf(satisfied, stats.otherOpinion() >= thresholds.opinions(), BadgeCode.OPINION_10);
-        addIf(satisfied, stats.sameCategory() >= thresholds.categoryVotes(), BadgeCode.ofCategory(category));
+        if (stats.sameCategory() >= thresholds.categoryVotes()) {
+            BadgeCode.ofCategory(category).ifPresent(satisfied::add);
+        }
         addIf(satisfied, stats.categories() >= thresholds.categories(), BadgeCode.ALL_CATEGORIES);
         addIf(satisfied, stats.dawn() >= thresholds.dawnVotes(), BadgeCode.DAWN_VOTES_10);
         // 포인트는 하루 상한을 넘으면 연속 판결 +5를 주지 않지만, 뱃지는 상한과 무관하게 같은 연속 기준으로 판정한다.

@@ -121,7 +121,7 @@ public interface ServerEventLog {
 
     /**
      * @param sameCategory 이번 투표와 같은 카테고리의 투표 수
-     * @param categories 투표한 서로 다른 카테고리 수
+     * @param categories 투표한 서로 다른 카테고리 수. 올라운더 판정용이라 기타(ETC)는 세지 않는다
      * @param dawn KST 새벽에 한 투표 수
      */
     record VoteStats(

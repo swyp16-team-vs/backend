@@ -6,5 +6,8 @@ public enum Category {
     FAMILY,
     SCHOOL,
     WORK,
-    DAILY
+    DAILY,
+    HOBBY,
+    HUMOR,
+    ETC
 }

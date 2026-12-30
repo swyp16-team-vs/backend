@@ -35,6 +35,9 @@ public record VotePollResponse(
             case "SCHOOL" -> "학교";
             case "WORK" -> "직장";
             case "DAILY" -> "일상";
+            case "HOBBY" -> "취미";
+            case "HUMOR" -> "유머";
+            case "ETC" -> "기타";
             default -> throw new IllegalArgumentException("지원하지 않는 카테고리: " + category);
         };
     }
