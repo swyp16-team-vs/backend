@@ -11,7 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
-/** 뱃지 정의. 시드(V17)로만 만들고, id는 프론트의 이미지 매핑에 쓰여 환경 간 고정이다. */
+/** 뱃지 정의. 시드(V17, V23)로만 만들고, id는 프론트의 이미지 매핑에 쓰여 환경 간 고정이다. */
 @Getter
 @Entity
 @Immutable

@@ -15,19 +15,23 @@ import java.util.List;
 final class ReasonOptions {
 
     static final String OTHER_REASON = ReasonOption.OTHER_BODY;
-    private static final int BINARY_REASONS_PER_SIDE = 3;
-    private static final int SCALE_REASONS = 6;
+    private static final int REASONS_PER_SIDE = 3;
+    private static final int MAX_REASONS = 6;
 
     private ReasonOptions() {}
 
-    /** 쪽별 최대 개수와 쪽 조합을 확인한다. "기타"는 서버가 붙이므로 개수에 넣지 않는다. */
+    /**
+     * 쪽별 최대 개수와 전체 개수를 확인한다. "기타"는 서버가 붙이므로 개수에 넣지 않는다.
+     * 정도형은 A, B 구분이 생기기 전에 등록한 사연도 수정할 수 있게 COMMON을 함께 받는다.
+     */
     static void validate(JudgeType judgeType, List<ReasonOptionInput> inputs) {
         long a = count(inputs, Side.A);
         long b = count(inputs, Side.B);
         long common = count(inputs, Side.COMMON);
-        boolean valid = judgeType == JudgeType.BINARY
-                ? common == 0 && a <= BINARY_REASONS_PER_SIDE && b <= BINARY_REASONS_PER_SIDE
-                : a == 0 && b == 0 && common <= SCALE_REASONS;
+        boolean valid = a <= REASONS_PER_SIDE
+                && b <= REASONS_PER_SIDE
+                && a + b + common <= MAX_REASONS
+                && (judgeType == JudgeType.SCALE || common == 0);
         if (!valid) {
             throw new BusinessException(
                     CommonErrorCode.COMMON_VALIDATION_FAILED,
@@ -35,18 +39,19 @@ final class ReasonOptions {
         }
     }
 
-    /** 받은 항목에 "기타"를 쪽마다(정도형은 한 번) 맨 뒤에 붙인다. 쪽별 순서는 1부터다. */
+    /** 쪽별로 순서를 1부터 매기고 "기타"를 맨 뒤에 붙인다. "기타"는 양자택일이면 A, B에 하나씩, 정도형이면 COMMON에 하나다. */
     static List<ReasonOption> build(Poll poll, JudgeType judgeType, List<ReasonOptionInput> inputs) {
-        List<Side> sides = judgeType == JudgeType.BINARY ? List.of(Side.A, Side.B) : List.of(Side.COMMON);
         List<ReasonOption> options = new ArrayList<>();
-        for (Side side : sides) {
+        for (Side side : Side.values()) {
             int order = 0;
             for (ReasonOptionInput input : inputs) {
                 if (input.side() == side) {
                     options.add(ReasonOption.create(poll, side, input.body(), input.edited(), ++order));
                 }
             }
-            options.add(ReasonOption.create(poll, side, OTHER_REASON, false, ++order));
+            if ((side == Side.COMMON) == (judgeType == JudgeType.SCALE)) {
+                options.add(ReasonOption.create(poll, side, OTHER_REASON, false, ++order));
+            }
         }
         return options;
     }

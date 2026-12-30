@@ -74,12 +74,12 @@ class BadgeServiceTest {
     }
 
     @Test
-    void 목록은_26종을_id_순으로_주고_잠금_뱃지는_이름과_설명_없이_힌트만_준다() {
+    void 목록은_28종을_id_순으로_주고_잠금_뱃지는_이름과_설명_없이_힌트만_준다() {
         earn(1, 5);
 
         var response = badges.getMyBadges(member.id());
 
-        assertThat(response.totalCount()).isEqualTo(26);
+        assertThat(response.totalCount()).isEqualTo(28);
         assertThat(response.earnedCount()).isEqualTo(2);
         assertThat(response.unseenCount()).isEqualTo(2);
         assertThat(response.badges()).extracting(BadgeItem::badgeId).startsWith(1L, 2L, 3L);

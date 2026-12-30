@@ -45,6 +45,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -198,6 +199,43 @@ class PollCreateServiceTest {
         assertThat(jdbc.queryForList("select display_order from reason_option where side = 'COMMON' order by 1"))
                 .extracting(row -> row.get("display_order"))
                 .containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void 정도형은_A와_B_이유를_쪽과_함께_저장하고_기타는_쪽_없이_하나만_붙인다() {
+        create(
+                key(),
+                scaleWith(List.of(
+                        new ReasonOptionInput(Side.B, "기다리는 사람도 있어요", false),
+                        new ReasonOptionInput(Side.A, "바빴을 수 있어요", false),
+                        new ReasonOptionInput(Side.A, "답할 의무는 없어요", false))));
+
+        assertThat(jdbc.queryForList(
+                        "select concat(side, display_order, body) from reason_option order by side, display_order",
+                        String.class))
+                .containsExactly("A1바빴을 수 있어요", "A2답할 의무는 없어요", "B1기다리는 사람도 있어요", "COMMON1기타: 자유로운 의견");
+    }
+
+    @Test
+    void 정도형도_한쪽_이유가_3개를_넘으면_거절한다() {
+        var fourOnA = scaleWith(IntStream.rangeClosed(1, 4)
+                .mapToObj(i -> new ReasonOptionInput(Side.A, "이유 " + i, false))
+                .toList());
+
+        assertThatThrownBy(() -> create(key(), fourOnA))
+                .satisfies(error -> assertCode(error, CommonErrorCode.COMMON_VALIDATION_FAILED));
+    }
+
+    private static CreatePollRequest scaleWith(List<ReasonOptionInput> reasons) {
+        return new CreatePollRequest(
+                "친구가 답장을 안 해요",
+                Category.FRIEND,
+                JudgeType.SCALE,
+                PollDuration.HOURS_24,
+                "읽씹해도 된다",
+                "답은 했어야 한다",
+                "",
+                reasons);
     }
 
     @Test
