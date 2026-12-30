@@ -19,7 +19,7 @@ public class VoteSelectionValidator {
     // 사연 유형(binary, scale)에 맞게 투표값과 선택 이유 검증하기
     public Selection validate(String judgeType, SubmitVoteRequest request, List<ReasonOptionSummary> pollReasons) {
         int decisionValue;
-        String allowedReasonSide;
+        Set<String> allowedReasonSides;
 
         switch (judgeType) {
             case "BINARY" -> {
@@ -28,7 +28,7 @@ public class VoteSelectionValidator {
                 }
 
                 decisionValue = "A".equals(request.side()) ? 10 : 0;
-                allowedReasonSide = request.side();
+                allowedReasonSides = Set.of(request.side());
             }
             case "SCALE" -> {
                 Integer score = request.score();
@@ -37,7 +37,8 @@ public class VoteSelectionValidator {
                 }
 
                 decisionValue = score;
-                allowedReasonSide = "COMMON";
+                // 정도형은 점수가 어느 쪽이든 양쪽 이유를 모두 고를 수 있다.
+                allowedReasonSides = Set.of("A", "B", "COMMON");
             }
             default -> throw new IllegalStateException("지원하지 않는 사연 유형: " + judgeType);
         }
@@ -49,7 +50,7 @@ public class VoteSelectionValidator {
 
         List<ReasonOptionSummary> selectedReasons = pollReasons.stream()
                 .filter(reason -> requestedIds.contains(reason.publicId()))
-                .filter(reason -> allowedReasonSide.equals(reason.side()))
+                .filter(reason -> allowedReasonSides.contains(reason.side()))
                 .toList();
 
         if (selectedReasons.size() != requestedIds.size()) {

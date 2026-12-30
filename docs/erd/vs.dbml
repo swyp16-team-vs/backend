@@ -207,7 +207,7 @@ Table reason_option {
   }
 
   checks {
-    `side IN ('A', 'B', 'COMMON')` //양자택일 -> ab, 정도형 -> common
+    `side IN ('A', 'B', 'COMMON')` //양자택일은 A, B. 정도형은 A, B와 COMMON(기타, A/B 구분 전에 등록한 이유)
     `display_order > 0`
   }
 }
