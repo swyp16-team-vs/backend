@@ -15,8 +15,11 @@ import com.swyp.vs.ai.domain.ReasonScope;
 import com.swyp.vs.ai.domain.Side;
 import com.swyp.vs.ai.dto.request.ReasonSuggestionRequest;
 import com.swyp.vs.ai.dto.request.ReasonSuggestionRequest.ExistingReason;
+import com.swyp.vs.ai.dto.response.ReasonSuggestionResponse.Reason;
 import com.swyp.vs.ai.exception.AiErrorCode;
 import com.swyp.vs.common.exception.BusinessException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -100,6 +103,51 @@ class ReasonSuggestionServiceTest {
 
         assertThatThrownBy(() -> service.suggest(ID, item("든든해요"))).isInstanceOf(BusinessException.class);
         assertThat(service.suggest(ID, item("맛있어요")).reasonOptions()).hasSize(1);
+    }
+
+    @Test
+    void 정도형도_A와_B를_3개씩_만들고_한쪽으로_몰리면_실패한다() {
+        when(client.generateJson(any()))
+                .thenReturn(json("A", "A", "A", "B", "B", "B"))
+                .thenReturn(json("COMMON", "COMMON", "COMMON", "COMMON", "COMMON", "COMMON"));
+
+        assertThat(service.suggest(ID, scale("친구가 답장을 안 해요")).reasonOptions())
+                .extracting(Reason::side)
+                .containsExactly(Side.A, Side.A, Side.A, Side.B, Side.B, Side.B);
+        assertThatThrownBy(() -> service.suggest(ID, scale("다른 제목"))).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void 요청한_40자를_넘어도_100자까지는_받는다() {
+        when(client.generateJson(any()))
+                .thenReturn(json("A", "A", "A", "B", "B", "B").replace("이유", "가".repeat(100)))
+                .thenReturn(json("A", "A", "A", "B", "B", "B").replace("이유", "가".repeat(101)));
+
+        assertThat(service.suggest(ID, all("점심 메뉴")).reasonOptions()).hasSize(6);
+        assertThatThrownBy(() -> service.suggest(ID, all("저녁 메뉴"))).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void 이전_프롬프트로_만든_결과는_재사용하지_않는다() throws Exception {
+        when(client.generateJson(any())).thenReturn(json("A", "A", "A", "B", "B", "B"));
+        // 프롬프트 버전이 없던 때의 해시로 저장된 정도형 결과를 재현한다.
+        byte[] oldHash =
+                MessageDigest.getInstance("SHA-256").digest("점심 메뉴\nSCALE\n짜장면\n짬뽕\n".getBytes(StandardCharsets.UTF_8));
+        jdbc.update(
+                "insert into ai_call (member_id, type, status, input_hash, result, requested_at)"
+                        + " values (?, 'REASON', 'READY', ?, ?, utc_timestamp(6))",
+                ID,
+                oldHash,
+                json("COMMON", "COMMON", "COMMON", "COMMON", "COMMON", "COMMON"));
+
+        assertThat(service.suggest(ID, scale("점심 메뉴")).reasonOptions())
+                .extracting(Reason::side)
+                .doesNotContain(Side.COMMON);
+        verify(client, times(1)).generateJson(any());
+    }
+
+    private static ReasonSuggestionRequest scale(String title) {
+        return new ReasonSuggestionRequest(title, JudgeType.SCALE, "짜장면", "짬뽕", null, null, null, null);
     }
 
     private static ReasonSuggestionRequest all(String title) {
