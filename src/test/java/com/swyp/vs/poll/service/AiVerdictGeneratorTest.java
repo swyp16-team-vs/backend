@@ -84,7 +84,7 @@ class AiVerdictGeneratorTest {
                 .containsEntry("decision_value", 10)
                 .containsEntry("body", "첫 줄\n둘째 줄")
                 .containsEntry("model", "test-model")
-                .containsEntry("prompt_version", "verdict-v3");
+                .containsEntry("prompt_version", "verdict-v4");
     }
 
     @Test

@@ -28,6 +28,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -176,6 +178,14 @@ class ReasonSuggestionServiceTest {
         verify(client).generateJson(prompt.capture());
         assertThat(prompt.getValue().input()).contains("내가 쓴 제목");
         assertThat(prompt.getValue().schema().toString()).doesNotContain("title");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"점심 뭐 먹을까\u061F", "점심 뭐 먹을까\uFF1F"})
+    void 다른_문자의_물음표는_일반_물음표로_바꾼다(String title) {
+        when(client.generateJson(any())).thenReturn(withTitle(title));
+
+        assertThat(service.suggest(ID, first(null)).title()).isEqualTo("점심 뭐 먹을까?");
     }
 
     @Test
