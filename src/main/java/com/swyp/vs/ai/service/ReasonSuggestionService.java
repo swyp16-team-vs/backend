@@ -79,10 +79,15 @@ public class ReasonSuggestionService {
             throw new AiCallException("invalid format", false);
         }
         return new Generated(
-                request.needsTitle() ? generated.title().strip() : null,
+                request.needsTitle() ? normalizeTitle(generated.title()) : null,
                 generated.reasonOptions().stream()
                         .map(reason -> new Reason(reason.side(), reason.body().strip()))
                         .toList());
+    }
+
+    /** AI가 가끔 다른 문자권의 물음표를 써서 일반 물음표로 바꾼다. */
+    private static String normalizeTitle(String title) {
+        return title.strip().replaceAll("[\\u061F\\uFF1F]", "?");
     }
 
     /** 등록할 수 있는 길이인지만 본다. 질문형이 아니어도 글쓴이가 고칠 수 있어 실패시키지 않는다. */
