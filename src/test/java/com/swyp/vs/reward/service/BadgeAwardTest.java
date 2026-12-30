@@ -34,6 +34,8 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -185,15 +187,41 @@ class BadgeAwardTest {
         assertThat(fixture.badges(voter.id())).contains(20L).doesNotContain(15L);
     }
 
-    @Test
-    void 여섯_번째_카테고리를_판결하면_올라운더를_준다() {
+    @ParameterizedTest
+    @CsvSource({"HOBBY, 27", "HUMOR, 28"})
+    void 취미와_유머도_30번째_판결에_카테고리_뱃지를_준다(Category category, long badgeId) {
         Member voter = fixture.member(true, NOON);
-        for (String category : List.of("FRIEND", "LOVE", "FAMILY", "SCHOOL", "WORK")) {
+        fixture.priorVotes(voter, 28, category.name(), false, false, false, NOON.minus(Duration.ofDays(1)));
+
+        vote(voter, poll(category));
+        assertThat(fixture.badges(voter.id())).doesNotContain(badgeId);
+
+        vote(voter, poll(category));
+        assertThat(fixture.badges(voter.id())).contains(badgeId);
+    }
+
+    @Test
+    void 기타는_30번_판결해도_카테고리_뱃지_없이_투표된다() {
+        Member voter = fixture.member(true, NOON);
+        fixture.priorVotes(voter, 29, "ETC", false, false, false, NOON.minus(Duration.ofDays(1)));
+
+        vote(voter, poll(Category.ETC));
+
+        assertThat(fixture.badges(voter.id())).containsExactly(1L);
+    }
+
+    @Test
+    void 기타를_뺀_여덟_카테고리를_모두_판결하면_올라운더를_준다() {
+        Member voter = fixture.member(true, NOON);
+        for (String category : List.of("FRIEND", "LOVE", "FAMILY", "SCHOOL", "WORK", "HOBBY")) {
             fixture.priorVotes(voter, 1, category, false, false, false, NOON.minus(Duration.ofDays(1)));
         }
 
         vote(voter, poll(Category.DAILY));
+        vote(voter, poll(Category.ETC));
+        assertThat(fixture.badges(voter.id())).doesNotContain(21L);
 
+        vote(voter, poll(Category.HUMOR));
         assertThat(fixture.badges(voter.id())).contains(21L);
     }
 

@@ -54,7 +54,7 @@ public class ReasonOption {
     private int displayOrder;
 
     public static ReasonOption create(Poll poll, Side side, String body, boolean edited, int displayOrder) {
-        if ((side == Side.COMMON) != (poll.getJudgeType() == JudgeType.SCALE)) {
+        if (side == Side.COMMON && poll.getJudgeType() == JudgeType.BINARY) {
             throw new BusinessException(CommonErrorCode.COMMON_VALIDATION_FAILED);
         }
         ReasonOption option = new ReasonOption();

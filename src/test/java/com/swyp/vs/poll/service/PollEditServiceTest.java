@@ -275,7 +275,8 @@ class PollEditServiceTest {
     @Test
     void 판결_방식에_맞지_않는_이유_선택지는_거절한다() {
         assertError(
-                () -> service.edit(AUTHOR, slug, request(null, JudgeType.SCALE, REASONS)),
+                () -> service.edit(
+                        AUTHOR, slug, request(null, null, List.of(new ReasonOptionInput(Side.COMMON, "애매해요", false)))),
                 CommonErrorCode.COMMON_VALIDATION_FAILED);
     }
 
@@ -290,6 +291,16 @@ class PollEditServiceTest {
         assertThat(response.reasonOptions())
                 .extracting(EditPollResponse.Reason::side)
                 .containsExactly(Side.COMMON, Side.COMMON);
+    }
+
+    @Test
+    void 정도형으로_바꾸면서_A와_B_이유를_보내면_쪽을_유지하고_기타는_쪽_없이_하나만_붙인다() {
+        EditPollResponse response = service.edit(AUTHOR, slug, request(null, JudgeType.SCALE, REASONS));
+
+        assertThat(response.reasonOptions())
+                .extracting(EditPollResponse.Reason::side, EditPollResponse.Reason::body)
+                .containsExactly(
+                        tuple(Side.A, "든든해요"), tuple(Side.B, "얼큰해요"), tuple(Side.COMMON, ReasonOptions.OTHER_REASON));
     }
 
     @Test

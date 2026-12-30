@@ -5,6 +5,8 @@ import com.swyp.vs.poll.PollQuery.ReasonOptionSummary;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 
 public record ReasonResultResponse(
@@ -22,22 +24,20 @@ public record ReasonResultResponse(
             default -> throw new IllegalArgumentException("지원하지 않는 사연 유형: " + judgeType);
         };
 
-        // 정도형은 모두 COMMON이므로 전체 합계, 양자택일형은 A/B 각각의 합계가 된다.
-        Map<String, Long> totalBySide = options.stream()
-                .collect(Collectors.groupingBy(
-                        ReasonOptionSummary::side,
-                        Collectors.summingLong(option -> countByOptionId.getOrDefault(option.id(), 0L))));
+        // 양자택일은 고른 쪽의 이유만 고를 수 있어 A, B를 따로 집계하고, 정도형은 모든 이유를 한 목록으로 집계한다.
+        Function<ReasonOptionSummary, String> group = option -> scale ? "" : option.side();
+        ToLongFunction<ReasonOptionSummary> countOf = option -> countByOptionId.getOrDefault(option.id(), 0L);
+        Map<String, Long> totalByGroup =
+                options.stream().collect(Collectors.groupingBy(group, Collectors.summingLong(countOf)));
 
-        Comparator<ReasonOptionSummary> displayOrder = Comparator.comparing(ReasonOptionSummary::side)
-                .thenComparing(Comparator.comparingLong(
-                                (ReasonOptionSummary option) -> countByOptionId.getOrDefault(option.id(), 0L))
-                        .reversed());
+        Comparator<ReasonOptionSummary> displayOrder = Comparator.comparing(group)
+                .thenComparing(Comparator.comparingLong(countOf).reversed());
 
         return options.stream()
                 .sorted(displayOrder)
                 .map(option -> {
-                    long count = countByOptionId.getOrDefault(option.id(), 0L);
-                    long total = totalBySide.get(option.side());
+                    long count = countOf.applyAsLong(option);
+                    long total = totalByGroup.get(group.apply(option));
                     Double percentage = total == 0 ? null : Math.round(1000.0 * count / total) / 10.0;
 
                     return new ReasonResultResponse(
