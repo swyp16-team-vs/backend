@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,6 +16,11 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from OtherOpinion o where o.publicId = :publicId")
     Optional<OtherOpinion> findByPublicIdForUpdate(@Param("publicId") String publicId);
+
+    /** 익명 투표를 회원에게 연결할 때 그 투표의 의견도 연결한다. 탈퇴하면 FK 연쇄 삭제로 함께 지워진다. */
+    @Modifying(flushAutomatically = true)
+    @Query("update OtherOpinion o set o.memberId = :memberId where o.voteId = :voteId and o.memberId is null")
+    int linkMember(@Param("voteId") long voteId, @Param("memberId") long memberId);
 
     // opinion 내용
     interface OpinionPreview {

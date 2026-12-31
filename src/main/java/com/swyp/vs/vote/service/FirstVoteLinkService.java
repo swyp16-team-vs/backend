@@ -57,6 +57,7 @@ class FirstVoteLinkService implements FirstVoteCredit {
                 || votes.linkMember(vote.getId(), memberId) != 1) {
             return;
         }
+        otherOpinions.linkMember(vote.getId(), memberId);
         serverEvents.recordFirstVoteLinked(memberId, vote.getId(), vote.getPollId(), loginCompletedAt);
         pointAccrual.accrueLinked(
                 vote,
