@@ -64,6 +64,14 @@ class ReportAlertListenerTest {
         verify(notifier).send("[신고 숨김] 대상=POLL, id=abc, 원인=로그인 권리침해 신고, 사유별=RIGHTS_VIOLATION 1");
     }
 
+    @Test
+    void 비로그인_권리침해_신고는_숨기지_않아도_접수_알림을_우선으로_표시한다() {
+        listener().on(new ReportReceived(ReportTargetType.POLL, "abc", ReportReason.RIGHTS_VIOLATION, null, Map.of()));
+
+        verify(notifier).send("[우선][신고 접수] 대상=POLL, id=abc, 사유=RIGHTS_VIOLATION");
+        verifyNoMoreInteractions(notifier);
+    }
+
     private ReportAlertListener listener() {
         return new ReportAlertListener(notifier);
     }

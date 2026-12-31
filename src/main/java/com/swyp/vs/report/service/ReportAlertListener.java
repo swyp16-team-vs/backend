@@ -1,6 +1,7 @@
 package com.swyp.vs.report.service;
 
 import com.swyp.vs.common.notification.AlertNotifier;
+import com.swyp.vs.report.domain.ReportReason;
 import com.swyp.vs.report.domain.ReportReceived;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,8 @@ class ReportAlertListener {
     }
 
     static String receivedMessage(ReportReceived event) {
-        String prefix = event.hideCause() == ReportReceived.HideCause.RIGHTS_VIOLATION_BY_MEMBER ? "[우선]" : "";
+        // 비로그인 권리침해 신고는 바로 숨기지 않으므로, 운영자가 먼저 검토하도록 로그인 여부와 관계없이 표시한다.
+        String prefix = event.reason() == ReportReason.RIGHTS_VIOLATION ? "[우선]" : "";
         return prefix + "[신고 접수] 대상=" + event.targetType() + ", id=" + event.publicTargetId() + ", 사유="
                 + event.reason();
     }
