@@ -307,4 +307,30 @@ class FirstVoteLinkTest {
         assertThat(voteMember(own, otherDevice)).isNull();
         assertThat(fixture.points(author.id(), "VOTE")).isZero();
     }
+
+    @Test
+    void 연결된_판결의_기타_의견은_탈퇴하면_지워지고_투표는_남는다() {
+        Member member = fixture.member(true, DAY_1);
+        TestPoll poll = poll();
+        clock.set(DAY_1);
+        votes.submit(
+                poll.slug(),
+                null,
+                member.deviceId(),
+                new SubmitVoteRequest(
+                        InputMode.BUTTON, "A", null, List.of(poll.otherPublicId()), "저는 짜장면이 더 좋아요", false, null));
+        link(member, member.deviceId(), DAY_1.plusSeconds(60));
+        assertThat(opinionMembers(poll)).containsExactly(member.id());
+
+        tx.executeWithoutResult(status -> members.deleteWithdrawnMember(member.id(), DAY_1.plusSeconds(120)));
+
+        assertThat(opinionMembers(poll)).isEmpty();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM vote WHERE poll_id = ?", Long.class, poll.id()))
+                .isEqualTo(1);
+        assertThat(voteMember(poll, member.deviceId())).isNull();
+    }
+
+    private List<Long> opinionMembers(TestPoll poll) {
+        return db.queryForList("SELECT member_id FROM other_opinion WHERE poll_id = ?", Long.class, poll.id());
+    }
 }
