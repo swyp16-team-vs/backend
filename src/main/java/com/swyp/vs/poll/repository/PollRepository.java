@@ -24,33 +24,58 @@ public interface PollRepository extends JpaRepository<Poll, Long> {
     /** 삭제나 숨김과 관계없이 센다. 지워서 하루 상한을 되돌릴 수 없다. */
     long countByAuthorIdAndCreatedAtGreaterThanEqual(Long authorId, Instant from);
 
-    /** (createdAt, id)가 기준보다 앞선 공개 사연을 최신순으로 조회한다. */
+    /**
+     * (createdAt, id)가 기준보다 앞선 공개 사연을 최신순으로 조회한다.
+     * 제외 조건(excludedIds, memberId, deviceId)은 건수 조회와 같아야 목록과 건수가 맞는다.
+     */
     @Query("""
             select p from Poll p
             where p.visibility = com.swyp.vs.poll.domain.Visibility.PUBLIC
               and p.category in :categories
               and p.expiresAt > :expiresAfter
+              and p.id not in :excludedIds
+              and (:memberId is null or p.authorId is null or p.authorId <> :memberId)
+              and (:deviceId is null or p.authorDeviceId is null or p.authorDeviceId <> :deviceId)
               and (p.createdAt < :createdAt or (p.createdAt = :createdAt and p.id < :id))
             order by p.createdAt desc, p.id desc
             """)
     List<Poll> findPublicPage(
-            Collection<Category> categories, Instant expiresAfter, Instant createdAt, Long id, Limit limit);
+            Collection<Category> categories,
+            Instant expiresAfter,
+            Collection<Long> excludedIds,
+            Long memberId,
+            Long deviceId,
+            Instant createdAt,
+            Long id,
+            Limit limit);
 
     @Query("""
             select count(p) from Poll p
             where p.visibility = com.swyp.vs.poll.domain.Visibility.PUBLIC
               and p.category in :categories
               and p.expiresAt > :expiresAfter
+              and p.id not in :excludedIds
+              and (:memberId is null or p.authorId is null or p.authorId <> :memberId)
+              and (:deviceId is null or p.authorDeviceId is null or p.authorDeviceId <> :deviceId)
             """)
-    long countPublic(Collection<Category> categories, Instant expiresAfter);
+    long countPublic(
+            Collection<Category> categories,
+            Instant expiresAfter,
+            Collection<Long> excludedIds,
+            Long memberId,
+            Long deviceId);
 
     @Query("""
             select new com.swyp.vs.poll.repository.CategoryCount(p.category, count(p)) from Poll p
             where p.visibility = com.swyp.vs.poll.domain.Visibility.PUBLIC
               and p.expiresAt > :expiresAfter
+              and p.id not in :excludedIds
+              and (:memberId is null or p.authorId is null or p.authorId <> :memberId)
+              and (:deviceId is null or p.authorDeviceId is null or p.authorDeviceId <> :deviceId)
             group by p.category
             """)
-    List<CategoryCount> countPublicByCategory(Instant expiresAfter);
+    List<CategoryCount> countPublicByCategory(
+            Instant expiresAfter, Collection<Long> excludedIds, Long memberId, Long deviceId);
 
     /** 같은 카테고리, 다른 카테고리, 패스한 사연 순이며 각 단계 안에서는 최신순이다. */
     @Query("""

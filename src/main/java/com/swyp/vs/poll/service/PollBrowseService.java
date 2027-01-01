@@ -45,15 +45,22 @@ public class PollBrowseService {
     private final PollVoteReader pollVoteReader;
     private final Clock clock;
 
+    /** openOnly면 마감된 사연, 이미 판결한 사연, 내 사연을 목록과 건수에서 모두 뺀다. */
     public PollPage getPolls(Set<Category> categories, boolean openOnly, String cursor, int size, Viewer viewer) {
         Instant now = clock.instant();
         Instant expiresAfter = openOnly ? now : Instant.EPOCH;
         Set<Category> filter = categories.isEmpty() ? EnumSet.allOf(Category.class) : categories;
         Poll base = cursor == null ? null : findCursor(cursor);
+        Set<Long> votedIds = pollVoteReader.findVotedPollIds(viewer);
+        Set<Long> excludedIds = openOnly ? votedIds : Set.of();
+        Viewer excludedAuthor = openOnly ? viewer : Viewer.anonymous();
 
         List<Poll> found = pollRepository.findPublicPage(
                 filter,
                 expiresAfter,
+                excludedIds,
+                excludedAuthor.memberId(),
+                excludedAuthor.deviceId(),
                 base == null ? FIRST_PAGE : base.getCreatedAt(),
                 base == null ? Long.MAX_VALUE : base.getId(),
                 Limit.of(size + 1));
@@ -62,7 +69,6 @@ public class PollBrowseService {
 
         Map<Long, VoteTally> tallies =
                 pollVoteReader.tally(polls.stream().map(Poll::getId).toList());
-        Set<Long> votedIds = pollVoteReader.findVotedPollIds(viewer);
         List<PollCardResponse> items = polls.stream()
                 .map(poll -> PollCardResponse.from(
                         poll,
@@ -74,8 +80,9 @@ public class PollBrowseService {
         PollListMeta meta = new PollListMeta(
                 hasNext ? polls.getLast().getSlug() : null,
                 hasNext,
-                pollRepository.countPublic(filter, expiresAfter),
-                cursor == null ? countByCategory(expiresAfter) : null);
+                pollRepository.countPublic(
+                        filter, expiresAfter, excludedIds, excludedAuthor.memberId(), excludedAuthor.deviceId()),
+                cursor == null ? countByCategory(expiresAfter, excludedIds, excludedAuthor) : null);
         return new PollPage(items, meta);
     }
 
@@ -137,12 +144,13 @@ public class PollBrowseService {
         return poll;
     }
 
-    private Map<Category, Long> countByCategory(Instant expiresAfter) {
+    private Map<Category, Long> countByCategory(Instant expiresAfter, Set<Long> excludedIds, Viewer excludedAuthor) {
         Map<Category, Long> counts = new EnumMap<>(Category.class);
         for (Category category : Category.values()) {
             counts.put(category, 0L);
         }
-        for (CategoryCount row : pollRepository.countPublicByCategory(expiresAfter)) {
+        for (CategoryCount row : pollRepository.countPublicByCategory(
+                expiresAfter, excludedIds, excludedAuthor.memberId(), excludedAuthor.deviceId())) {
             counts.put(row.category(), row.count());
         }
         return counts;

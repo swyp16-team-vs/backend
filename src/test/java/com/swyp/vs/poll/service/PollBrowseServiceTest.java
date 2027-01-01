@@ -112,6 +112,48 @@ class PollBrowseServiceTest {
     }
 
     @Test
+    void 판결_가능한_사연만_보면_판결한_사연과_내_사연을_목록과_건수에서_뺀다() {
+        long deviceId = insertDevice();
+        long memberId = insertMember(deviceId);
+        Viewer viewer = new Viewer(memberId, deviceId);
+        Poll votable = persist(Category.DAILY, 1);
+        Poll voted = persist(Category.LOVE, 2);
+        Poll mine = persist(Category.WORK, 3, deviceId);
+        // 같은 회원이 다른 기기에서 올린 사연
+        Poll mineElsewhere = persist(Category.WORK, 4);
+        assignAuthor(mineElsewhere, memberId);
+        votes.voted.add(voted.getId());
+
+        var openOnly = service.getPolls(Set.of(), true, null, 10, viewer);
+        var all = service.getPolls(Set.of(), false, null, 10, viewer);
+
+        assertThat(openOnly.items()).extracting(PollCardResponse::slug).containsExactly(votable.getSlug());
+        assertThat(openOnly.meta().totalCount()).isEqualTo(1);
+        assertThat(openOnly.meta().categoryCounts())
+                .containsEntry(Category.DAILY, 1L)
+                .containsEntry(Category.LOVE, 0L)
+                .containsEntry(Category.WORK, 0L);
+        assertThat(all.items())
+                .extracting(PollCardResponse::slug)
+                .containsExactly(votable.getSlug(), voted.getSlug(), mine.getSlug(), mineElsewhere.getSlug());
+        assertThat(all.meta().totalCount()).isEqualTo(4);
+        assertThat(all.meta().categoryCounts()).containsEntry(Category.LOVE, 1L).containsEntry(Category.WORK, 2L);
+    }
+
+    @Test
+    void 판결_가능한_사연만_볼_때_커서_사연을_판결해도_다음_페이지를_이어서_조회한다() {
+        Poll third = persist(Category.DAILY, 3);
+        Poll second = persist(Category.DAILY, 2);
+        Poll first = persist(Category.DAILY, 1);
+        String cursor = service.getPolls(Set.of(), true, null, 1, GUEST).meta().nextCursor();
+        votes.voted.add(first.getId());
+
+        var next = service.getPolls(Set.of(), true, cursor, 10, GUEST);
+
+        assertThat(next.items()).extracting(PollCardResponse::slug).containsExactly(second.getSlug(), third.getSlug());
+    }
+
+    @Test
     void 없는_커서는_거절한다() {
         assertError(() -> service.getPolls(Set.of(), false, "none", 10, GUEST), PollErrorCode.POLL_INVALID_CURSOR);
     }
@@ -239,6 +281,25 @@ class PollBrowseServiceTest {
         manager.createNativeQuery("INSERT INTO device (visitor_cookie_digest) VALUES (UNHEX(REPEAT('ab', 32)))")
                 .executeUpdate();
         return ((Number) manager.createNativeQuery("SELECT LAST_INSERT_ID()").getSingleResult()).longValue();
+    }
+
+    private long insertMember(long deviceId) {
+        var manager = entityManager.getEntityManager();
+        manager.createNativeQuery("""
+                        INSERT INTO `member` (kakao_subject, nickname, device_id, level_id)
+                        VALUES ('browse', '목록 테스트', :deviceId, (SELECT id FROM `level` WHERE level_number = 1))
+                        """).setParameter("deviceId", deviceId).executeUpdate();
+        return ((Number) manager.createNativeQuery("SELECT LAST_INSERT_ID()").getSingleResult()).longValue();
+    }
+
+    private void assignAuthor(Poll poll, long memberId) {
+        entityManager
+                .getEntityManager()
+                .createNativeQuery("UPDATE poll SET author_id = :memberId WHERE id = :id")
+                .setParameter("memberId", memberId)
+                .setParameter("id", poll.getId())
+                .executeUpdate();
+        entityManager.clear();
     }
 
     private void hide(Poll poll, String visibility) {
