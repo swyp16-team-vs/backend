@@ -11,14 +11,14 @@ import com.swyp.vs.auth.filter.VisitorIdFilter;
 import com.swyp.vs.auth.service.KakaoAuthService;
 import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.common.exception.CommonErrorCode;
+import com.swyp.vs.common.exception.ErrorCode;
 import com.swyp.vs.common.ratelimit.RateLimited;
 import com.swyp.vs.common.response.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
@@ -37,8 +37,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import com.swyp.vs.common.exception.CommonErrorCode;
-import com.swyp.vs.common.exception.ErrorCode;
 
 @RestController
 @RequestMapping("/api/v1/auth/kakao")
@@ -134,13 +132,13 @@ public class KakaoAuthController {
      * 인증 오류를 PromblemDetail 로 변환.
      */
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<?>  signupError(BusinessException exception, HttpServletRequest request) {
+    public ResponseEntity<?> signupError(BusinessException exception, HttpServletRequest request) {
         // 1. 요청 제한에 걸린 경우
         if (exception.getErrorCode() == CommonErrorCode.COMMON_RATE_LIMITED) {
             return "GET".equals(request.getMethod())
-                ? loginError(CommonErrorCode.COMMON_RATE_LIMITED)   // /start: 로그인 페이지로 이동
-                : ResponseEntity.of(problem(CommonErrorCode.COMMON_RATE_LIMITED))
-                .build();                                   // /signup: 429 JSON
+                    ? loginError(CommonErrorCode.COMMON_RATE_LIMITED) // /start: 로그인 페이지로 이동
+                    : ResponseEntity.of(problem(CommonErrorCode.COMMON_RATE_LIMITED))
+                            .build(); // /signup: 429 JSON
         }
 
         // 2. 인증 오류가 아니면 그대로 던진다
@@ -172,12 +170,12 @@ public class KakaoAuthController {
         throw exception;
     }
 
-    private ResponseEntity<Void> loginError(ErrorCode  code) {
+    private ResponseEntity<Void> loginError(ErrorCode code) {
         return redirect(frontend("/login?error=" + code.name())).build();
     }
 
     // 인증 오류 code와 message 로 ProblemDetail 을 생성한다.
-    private static ProblemDetail problem(ErrorCode  code) {
+    private static ProblemDetail problem(ErrorCode code) {
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(code.status(), code.message());
         detail.setProperty("code", code.name());
         return detail;

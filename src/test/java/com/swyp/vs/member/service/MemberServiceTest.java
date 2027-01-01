@@ -129,7 +129,7 @@ class MemberServiceTest {
     void 프로필_이미지를_변경한다() {
         ChangeProfileImageRequest request = new ChangeProfileImageRequest(9);
 
-        given(members.findById(MEMBER_ID)).willReturn(Optional.of(member));
+        given(members.findByIdForSessionUpdate(MEMBER_ID)).willReturn(Optional.of(member));
 
         given(member.getImgProfile()).willReturn(9);
 

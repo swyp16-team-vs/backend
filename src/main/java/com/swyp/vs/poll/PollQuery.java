@@ -4,6 +4,7 @@ import com.swyp.vs.common.exception.BusinessException;
 import com.swyp.vs.poll.domain.ReasonOption;
 import com.swyp.vs.poll.exception.PollErrorCode;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -47,6 +48,9 @@ public interface PollQuery {
 
     /** 마감 시각이 cutoff 이하인데 아직 마감 처리하지 않은 사연 id, 마감 시각 순 */
     List<Long> findFinalizationCandidates(Instant cutoff, int limit);
+
+    /** 주어진 사연 중 마감 시각이 cutoff 이하인 사연 id */
+    List<Long> findExpiredIds(Collection<Long> pollIds, Instant cutoff);
 
     /** 마감 판정에 필요한 사연 상태와 READY인 AI 판결값 */
     Optional<FinalizationTarget> findFinalizationTarget(long pollId);

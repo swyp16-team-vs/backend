@@ -229,7 +229,8 @@ public class MemberService implements MemberQuery {
     @Transactional
     public ChangeProfileImageResponse changeProfileImage(long memberId, ChangeProfileImageRequest request) {
 
-        Member member = members.findByIdForSessionUpdate(memberId).orElseThrow(()-> new IllegalStateException("회원을 찾을 수 없습니다."));
+        Member member = members.findByIdForSessionUpdate(memberId)
+                .orElseThrow(() -> new IllegalStateException("회원을 찾을 수 없습니다."));
         member.changeProfileImage(request.imgProfile());
 
         return ChangeProfileImageResponse.from(member.getImgProfile());

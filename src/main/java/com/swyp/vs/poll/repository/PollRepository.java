@@ -106,6 +106,9 @@ public interface PollRepository extends JpaRepository<Poll, Long> {
             """)
     List<Long> findFinalizationCandidates(Instant cutoff, Limit limit);
 
+    @Query("select p.id from Poll p where p.id in :pollIds and p.expiresAt <= :cutoff")
+    List<Long> findExpiredIds(Collection<Long> pollIds, Instant cutoff);
+
     @Modifying(flushAutomatically = true)
     @Query("update Poll p set p.finalizedAt = :now where p.id = :pollId and p.finalizedAt is null")
     int markFinalized(long pollId, Instant now);
