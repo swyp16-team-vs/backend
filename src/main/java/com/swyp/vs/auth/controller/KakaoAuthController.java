@@ -10,11 +10,15 @@ import com.swyp.vs.auth.exception.AuthErrorCode;
 import com.swyp.vs.auth.filter.VisitorIdFilter;
 import com.swyp.vs.auth.service.KakaoAuthService;
 import com.swyp.vs.common.exception.BusinessException;
+import com.swyp.vs.common.exception.CommonErrorCode;
+import com.swyp.vs.common.ratelimit.RateLimited;
 import com.swyp.vs.common.response.ApiResponse;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
@@ -33,6 +37,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.swyp.vs.common.exception.CommonErrorCode;
+import com.swyp.vs.common.exception.ErrorCode;
 
 @RestController
 @RequestMapping("/api/v1/auth/kakao")
@@ -48,6 +54,7 @@ public class KakaoAuthController {
      *  인증 페이지로 redirect, visitor_id 쿠키를 10일간 유지
      */
     @GetMapping("/start")
+    @RateLimited("login")
     public ResponseEntity<Void> start(
             @RequestParam(name = "returnTo", required = false) String returnTo,
             @RequestParam(name = "fromFirstVote", required = false) String firstVoteFlag,
@@ -96,6 +103,7 @@ public class KakaoAuthController {
      * 성공하면, refresh_token 쿠키를 설정하고 kakao_signup 쿠키를 만료한다.
      */
     @PostMapping(path = "/signup", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @RateLimited("login")
     public ResponseEntity<ApiResponse<KakaoSignupResponse>> signup(
             @CookieValue(name = "kakao_signup", required = false) String signupToken,
             @CookieValue(name = "visitor_id", required = false) String visitorId,
@@ -126,11 +134,21 @@ public class KakaoAuthController {
      * 인증 오류를 PromblemDetail 로 변환.
      */
     @ExceptionHandler(BusinessException.class)
-    public ProblemDetail signupError(BusinessException exception) {
+    public ResponseEntity<?>  signupError(BusinessException exception, HttpServletRequest request) {
+        // 1. 요청 제한에 걸린 경우
+        if (exception.getErrorCode() == CommonErrorCode.COMMON_RATE_LIMITED) {
+            return "GET".equals(request.getMethod())
+                ? loginError(CommonErrorCode.COMMON_RATE_LIMITED)   // /start: 로그인 페이지로 이동
+                : ResponseEntity.of(problem(CommonErrorCode.COMMON_RATE_LIMITED))
+                .build();                                   // /signup: 429 JSON
+        }
+
+        // 2. 인증 오류가 아니면 그대로 던진다
         if (!(exception.getErrorCode() instanceof AuthErrorCode code)) {
             throw exception;
         }
 
+        // 3. 인증 오류 응답
         ProblemDetail detail = problem(code);
         String field = switch (code) {
             case AUTH_AGE_CONFIRMATION_REQUIRED -> "agreements.MINIMUM_AGE";
@@ -141,7 +159,7 @@ public class KakaoAuthController {
         if (field != null) {
             detail.setProperty("errors", List.of(Map.of("field", field, "message", code.message())));
         }
-        return detail;
+        return ResponseEntity.of(detail).build();
     }
 
     /**
@@ -154,12 +172,12 @@ public class KakaoAuthController {
         throw exception;
     }
 
-    private ResponseEntity<Void> loginError(AuthErrorCode code) {
+    private ResponseEntity<Void> loginError(ErrorCode  code) {
         return redirect(frontend("/login?error=" + code.name())).build();
     }
 
     // 인증 오류 code와 message 로 ProblemDetail 을 생성한다.
-    private static ProblemDetail problem(AuthErrorCode code) {
+    private static ProblemDetail problem(ErrorCode  code) {
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(code.status(), code.message());
         detail.setProperty("code", code.name());
         return detail;
