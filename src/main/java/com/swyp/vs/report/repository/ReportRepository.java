@@ -5,6 +5,7 @@ import com.swyp.vs.report.domain.ReportTargetType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -34,4 +35,8 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             group by r.reason
             """)
     List<ReasonCount> countByReasonSince(ReportTargetType targetType, Long targetId, Instant since);
+
+    /** 파기 대상. id 순으로 찾아 오래된 신고부터 지운다. */
+    @Query("select r.id from Report r where r.createdAt <= :cutoff order by r.id")
+    List<Long> findIdsCreatedUntil(Instant cutoff, Limit limit);
 }

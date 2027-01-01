@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -121,6 +122,15 @@ public class ModerationService implements ModerationQuery {
     @Transactional(readOnly = true)
     public Optional<Instant> findLastDecidedAt(ReviewTarget target, long targetId) {
         return reviews.findLastDecidedAt(ReviewTargetType.valueOf(target.name()), targetId);
+    }
+
+    @Override
+    public int purgeDecidedReviews(Instant cutoff, int limit) {
+        List<Long> ids = reviews.findIdsDecidedUntil(cutoff, Limit.of(limit));
+        if (!ids.isEmpty()) {
+            reviews.deleteAllByIdInBatch(ids);
+        }
+        return ids.size();
     }
 
     /** null인 항목은 검사 대상이 아니다. */

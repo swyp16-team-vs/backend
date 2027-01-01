@@ -125,6 +125,12 @@ vs:
       batch-size: 500
       delay: PT1H
       initial-delay: PT5M
+  report:
+    purge:
+      retention: P1Y
+      batch-size: 500
+      delay: PT1H
+      initial-delay: PT5M
   alert:
     slack-webhook-url: "${SLACK_WEBHOOK_URL:}"
   rate-limit:
