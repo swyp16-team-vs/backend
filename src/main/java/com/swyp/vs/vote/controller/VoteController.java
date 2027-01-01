@@ -6,6 +6,7 @@ import com.swyp.vs.common.auth.AuthenticatedMember;
 import com.swyp.vs.common.auth.LoginUser;
 import com.swyp.vs.common.auth.VisitorContext;
 import com.swyp.vs.common.exception.BusinessException;
+import com.swyp.vs.common.ratelimit.RateLimited;
 import com.swyp.vs.common.response.ApiResponse;
 import com.swyp.vs.vote.dto.request.SubmitVoteRequest;
 import com.swyp.vs.vote.dto.response.VoteResultResponse;
@@ -30,6 +31,7 @@ public class VoteController {
     private final VoteSubmissionService voteSubmissionService;
 
     @PostMapping
+    @RateLimited("vote")
     public ResponseEntity<ApiResponse<VoteResultResponse>> submit(
             @PathVariable("slug") String slug,
             @LoginUser(optional = true, requireOrigin = true) AuthenticatedMember member,

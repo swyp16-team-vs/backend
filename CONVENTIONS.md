@@ -153,7 +153,8 @@ com.swyp.vs
 | 임시조치, 신고, 제재 기록 | 1년 |
 | 접속 기록 (client IP) | 3개월 (인프라에서 수집) |
 | 서버 이벤트 | 탈퇴 시 계정 연결 해제 후 유지 |
-| 패스 기록 | 사연 마감 시 정리 |
+| 패스 기록 | 사연 마감 후 1시간 주기로 정리 |
+| 로그인 시도, refresh token | 만료 1시간 뒤부터 1시간 주기로 정리 |
 
 ## 4. API
 
@@ -239,7 +240,7 @@ com.swyp.vs
 ### 보안 설정
 
 - CORS는 `local`, `dev`만 origin 명시 + `allowCredentials`. `*`, `allowedOriginPatterns("*")` 금지
-- 순간 요청 제한(로그인, 투표, 신고, 작성)은 Bucket4j
+- 순간 요청 제한(로그인, 투표, 신고, 작성)은 Bucket4j. 클라이언트 IP 기준, 수치는 `RateLimitProperties`
 - 하루 상한(사연 5건, AI 이유 생성 15회, 포인트)은 DB로 계산
 - `server.forward-headers-strategy` 설정 (리버스 프록시 환경)
 

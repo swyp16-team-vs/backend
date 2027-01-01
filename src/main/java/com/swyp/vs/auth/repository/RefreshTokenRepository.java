@@ -3,7 +3,10 @@ package com.swyp.vs.auth.repository;
 import com.swyp.vs.auth.domain.RefreshToken;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -58,4 +61,12 @@ public interface RefreshTokenRepository extends Repository<RefreshToken, Long> {
     """)
     int revokeActiveByMemberAndDevice(
             @Param("memberId") long memberId, @Param("deviceId") long deviceId, @Param("now") Instant now);
+
+    // 만료된 토큰의 id. 잠금 없이 읽어 사용 중인 토큰을 막지 않는다.
+    @Query("select token.id from RefreshToken token where token.expiresAt <= :cutoff")
+    List<Long> findExpiredIds(@Param("cutoff") Instant cutoff, Limit limit);
+
+    @Modifying
+    @Query("delete from RefreshToken token where token.id in :ids")
+    int deleteByIds(@Param("ids") Collection<Long> ids);
 }

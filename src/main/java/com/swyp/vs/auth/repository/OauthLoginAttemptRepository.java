@@ -2,7 +2,10 @@ package com.swyp.vs.auth.repository;
 
 import com.swyp.vs.auth.domain.OauthLoginAttempt;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -120,4 +123,21 @@ public interface OauthLoginAttemptRepository extends Repository<OauthLoginAttemp
     @Modifying
     @Query("delete from OauthLoginAttempt a where a.kakaoSubject = :subject")
     int deleteForWithdrawal(@Param("subject") String subject);
+
+    // state와 가입 대기 토큰이 모두 만료된 시도. 가입 화면에 머무는 사용자의 행은 남긴다.
+    @Query("""
+            select a.stateHash from OauthLoginAttempt a
+            where a.expiresAt <= :cutoff
+              and (a.signupExpiresAt is null or a.signupExpiresAt <= :cutoff)
+            """)
+    List<String> findExpiredStateHashes(@Param("cutoff") Instant cutoff, Limit limit);
+
+    // 조회한 뒤 가입 대기 토큰이 발급된 행은 지우지 않도록 조건을 다시 확인한다.
+    @Modifying
+    @Query("""
+            delete from OauthLoginAttempt a
+            where a.stateHash in :stateHashes
+              and (a.signupExpiresAt is null or a.signupExpiresAt <= :cutoff)
+            """)
+    int deleteExpired(@Param("stateHashes") Collection<String> stateHashes, @Param("cutoff") Instant cutoff);
 }
