@@ -253,6 +253,7 @@ Table ai_call { //ai_reason_call에서 이름 변경: 이유 생성과 AI 텍스
 
   indexes {
     (member_id, type, requested_at, status) [name: 'idx_ai_call_daily'] // 기존 (member_id, requested_at)에서 type, status 추가: 일일 성공과 실패 건수 집계
+    requested_at [name: 'idx_ai_call_requested_at'] //30일이 지난 기록 파기 조회
   }
 
   checks {
@@ -347,6 +348,7 @@ Table report {
   indexes {
     (target_type, target_id, device_id) [unique]
     (target_type, target_id, member_id) [unique] // 로그인 사용자는 기기를 바꿔도 같은 대상을 중복 신고할 수 없음(member_id가 NULL인 비회원 행은 중복 허용)
+    created_at [name: 'idx_report_created_at'] //1년이 지난 신고 파기 조회
   }
 
   checks {
