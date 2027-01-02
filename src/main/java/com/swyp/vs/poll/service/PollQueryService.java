@@ -10,6 +10,7 @@ import com.swyp.vs.poll.repository.AiVerdictRepository;
 import com.swyp.vs.poll.repository.PollRepository;
 import com.swyp.vs.poll.repository.ReasonOptionRepository;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -73,6 +74,11 @@ public class PollQueryService implements PollQuery {
     @Override
     public List<Long> findFinalizationCandidates(Instant cutoff, int limit) {
         return pollRepository.findFinalizationCandidates(cutoff, Limit.of(limit));
+    }
+
+    @Override
+    public List<Long> findExpiredIds(Collection<Long> pollIds, Instant cutoff) {
+        return pollRepository.findExpiredIds(pollIds, cutoff);
     }
 
     @Override

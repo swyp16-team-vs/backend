@@ -20,6 +20,9 @@ public record RateLimitProperties(boolean enabled, Map<String, Rule> rules) {
         merged.put("poll-edit", new Rule(10, Duration.ofMinutes(1)));
         merged.put("text-check", new Rule(30, Duration.ofMinutes(1)));
         merged.put("report", new Rule(10, Duration.ofMinutes(1)));
+        merged.put("login", new Rule(20, Duration.ofMinutes(1)));
+        merged.put("vote", new Rule(60, Duration.ofMinutes(1)));
+
         if (rules != null) {
             merged.putAll(rules);
         }
