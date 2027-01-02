@@ -277,9 +277,9 @@ class VoteOtherOpinionTest {
                 VALUES (?, ?, ?, 10, 'BUTTON', FALSE)
                 """, deviceId, memberId, pollId);
         jdbc.update("""
-                INSERT INTO other_opinion (vote_id, public_id, device_id, member_id, body, created_at)
-                VALUES (LAST_INSERT_ID(), ?, ?, ?, ?, '2025-01-01')
-                """, com.swyp.vs.common.id.RandomIds.generate(), deviceId, memberId, OPINION);
+                INSERT INTO other_opinion (vote_id, poll_id, public_id, device_id, member_id, body, created_at)
+                VALUES (LAST_INSERT_ID(), ?, ?, ?, ?, ?, '2025-01-01')
+                """, pollId, com.swyp.vs.common.id.RandomIds.generate(), deviceId, memberId, OPINION);
     }
 
     private SubmitVoteRequest request() {

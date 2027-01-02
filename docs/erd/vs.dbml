@@ -327,6 +327,7 @@ Table other_opinion {
 
   indexes {
     (poll_id, juror_number) [unique]
+    (poll_id, visibility, created_at, vote_id) [name: 'idx_other_opinion_poll_public'] // 사연별 공개 의견 수와 최신순 조회
   }
 
   checks {

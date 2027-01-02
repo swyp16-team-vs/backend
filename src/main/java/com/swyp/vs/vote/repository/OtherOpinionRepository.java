@@ -61,7 +61,7 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
             FROM other_opinion o
             JOIN vote v ON v.id = o.vote_id
             LEFT JOIN `member` m ON m.id = o.member_id
-            WHERE v.poll_id = :pollId
+            WHERE o.poll_id = :pollId
               AND o.visibility = 'PUBLIC'
             """;
 
@@ -84,8 +84,7 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
     @Query(value = """
             SELECT COUNT(*)
             FROM other_opinion o
-            JOIN vote v ON v.id = o.vote_id
-            WHERE v.poll_id = :pollId
+            WHERE o.poll_id = :pollId
               AND o.visibility = 'PUBLIC'
             """, nativeQuery = true)
     long countPublicOpinions(@Param("pollId") long pollId);
@@ -99,9 +98,7 @@ public interface OtherOpinionRepository extends JpaRepository<OtherOpinion, Long
     @Query(value = """
         SELECT o.created_at AS createdAt, o.vote_id AS voteId
         FROM other_opinion o
-        JOIN vote v ON v.id = o.vote_id
-        WHERE v.poll_id = :pollId AND o.public_id = :publicId
-
+        WHERE o.poll_id = :pollId AND o.public_id = :publicId
     """, nativeQuery = true)
     Optional<OpinionCursorPosition> findCursorPosition(
             @Param("pollId") long pollId, @Param("publicId") String publicId);
