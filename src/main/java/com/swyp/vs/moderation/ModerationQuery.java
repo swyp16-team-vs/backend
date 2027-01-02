@@ -45,6 +45,13 @@ public interface ModerationQuery {
     /** 대상에 대한 마지막 운영자 결정 시각. 결정한 적이 없으면 빈 값이다. */
     Optional<Instant> findLastDecidedAt(ReviewTarget target, long targetId);
 
+    /**
+     * cutoff까지 결정된 검토를 limit건까지 지운다. 결정 전 검토는 남긴다.
+     *
+     * @return 지울 대상으로 찾은 건수. limit보다 작으면 남은 대상이 없다
+     */
+    int purgeDecidedReviews(Instant cutoff, int limit);
+
     enum ReviewTarget {
         POLL,
         OPINION
